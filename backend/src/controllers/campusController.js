@@ -221,6 +221,25 @@ exports.getFeedbackConfig = (req, res) => {
   });
 };
 
+// Lấy danh sách phản ánh đã gửi của sinh viên
+exports.getMyFeedback = async (req, res) => {
+  const mssv = getMssvFromReq(req);
+  if (!mssv || mssv === 'Anonymous' || mssv === 'guest') {
+    return res.json({ success: true, feedbacks: [] });
+  }
+
+  try {
+    const [rows] = await db.query(
+      'SELECT id, title, content, category, rating, status, created_at FROM feedback WHERE mssv = ? ORDER BY id DESC LIMIT 30',
+      [mssv]
+    );
+    return res.json({ success: true, feedbacks: rows || [] });
+  } catch (error) {
+    console.error('Error in getMyFeedback:', error);
+    return res.status(500).json({ success: false, message: 'Lỗi tải lịch sử phản ánh.', feedbacks: [] });
+  }
+};
+
 // Cấu hình hotline và danh mục sự cố SOS
 exports.getSosConfig = (req, res) => {
   res.json({

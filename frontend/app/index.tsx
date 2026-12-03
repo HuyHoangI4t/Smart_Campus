@@ -4,305 +4,468 @@ import {
   Text,
   Image,
   Animated,
+  Easing,
   ActivityIndicator,
   StyleSheet,
   StatusBar,
-  Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const { width } = Dimensions.get('window');
+const PROGRESS_TRACK_WIDTH = 176;
+const PROGRESS_BEAM_WIDTH = 68;
 
 export default function Index() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [loadingText, setLoadingText] = useState('Đang khởi tạo hệ thống...');
 
-  // Animation values
-  const logoScale = useRef(new Animated.Value(0.85)).current;
+  // Entrance & exit animations
+  const screenFade = useRef(new Animated.Value(1)).current;
+  const logoScale = useRef(new Animated.Value(0.88)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
-  const contentFade = useRef(new Animated.Value(0)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const contentTranslateY = useRef(new Animated.Value(12)).current;
+  const contentOpacity = useRef(new Animated.Value(0)).current;
+
+  // Ambient loop animations (ripple halo + indeterminate shimmer beam)
+  const rippleProgress = useRef(new Animated.Value(0)).current;
+  const shimmerProgress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // 1. Entrance animation
     Animated.parallel([
       Animated.timing(logoOpacity, {
         toValue: 1,
-        duration: 600,
+        duration: 460,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.spring(logoScale, {
         toValue: 1,
-        friction: 6,
-        tension: 40,
+        friction: 7,
+        tension: 48,
         useNativeDriver: true,
       }),
-      Animated.timing(contentFade, {
+      Animated.timing(contentOpacity, {
         toValue: 1,
-        duration: 750,
-        delay: 200,
+        duration: 520,
+        delay: 140,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentTranslateY, {
+        toValue: 0,
+        duration: 520,
+        delay: 140,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start();
 
-    // 2. Gentle pulsing halo animation
-    const pulseLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1.08,
-          duration: 1200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 1200,
-          useNativeDriver: true,
-        }),
-      ])
+    const rippleLoop = Animated.loop(
+      Animated.timing(rippleProgress, {
+        toValue: 1,
+        duration: 2400,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      })
     );
-    pulseLoop.start();
+    rippleLoop.start();
 
-    // 3. Status text progression
-    const timer1 = setTimeout(() => {
-      setLoadingText('Đang kiểm tra phiên làm việc...');
-    }, 400);
+    const shimmerLoop = Animated.loop(
+      Animated.timing(shimmerProgress, {
+        toValue: 1,
+        duration: 1250,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+      })
+    );
+    shimmerLoop.start();
 
-    const timer2 = setTimeout(() => {
-      setLoadingText('Đang đồng bộ dữ liệu sinh viên...');
-    }, 900);
+    const statusTimer = setTimeout(() => {
+      setLoadingText('Đang kiểm tra phiên đăng nhập...');
+    }, 450);
 
-    // 4. Session verification & navigation
     let isMounted = true;
     const checkAuthSession = async () => {
       const startTime = Date.now();
+      let targetRoute: '/(main)/home' | '/(auth)' = '/(auth)';
+
       try {
         const [token, userStr] = await Promise.all([
           AsyncStorage.getItem('@auth_token'),
           AsyncStorage.getItem('@auth_user'),
         ]);
 
-        // Đảm bảo màn hình hiển thị tối thiểu 1500ms tạo cảm giác mượt mà, không bị chớp giật
-        const elapsed = Date.now() - startTime;
-        if (elapsed < 1500) {
-          await new Promise((r) => setTimeout(r, 1500 - elapsed));
-        }
-
-        if (!isMounted) return;
-
         if (userStr) {
           const user = JSON.parse(userStr);
           if ((user?.mssv && user.mssv !== 'guest') || token) {
-            router.replace('/(main)/home');
-            return;
+            targetRoute = '/(main)/home';
           }
         }
-        router.replace('/(auth)');
       } catch (err) {
         console.warn('Lỗi kiểm tra phiên làm việc:', err);
-        if (isMounted) router.replace('/(auth)');
       }
+
+      const elapsed = Date.now() - startTime;
+      const minDisplayMs = 950;
+      if (elapsed < minDisplayMs) {
+        await new Promise((r) => setTimeout(r, minDisplayMs - elapsed));
+      }
+
+      if (!isMounted) return;
+
+      Animated.timing(screenFade, {
+        toValue: 0,
+        duration: 180,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start(() => {
+        if (isMounted) {
+          router.replace(targetRoute);
+        }
+      });
     };
 
     checkAuthSession();
 
     return () => {
       isMounted = false;
-      pulseLoop.stop();
-      clearTimeout(timer1);
-      clearTimeout(timer2);
+      rippleLoop.stop();
+      shimmerLoop.stop();
+      clearTimeout(statusTimer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router]);
+  }, [
+    contentOpacity,
+    contentTranslateY,
+    logoOpacity,
+    logoScale,
+    rippleProgress,
+    router,
+    screenFade,
+    shimmerProgress,
+  ]);
+
+  const rippleScale = rippleProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.48],
+  });
+  const rippleOpacity = rippleProgress.interpolate({
+    inputRange: [0, 0.25, 1],
+    outputRange: [0, 0.36, 0],
+  });
+  const shimmerTranslateX = shimmerProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-PROGRESS_BEAM_WIDTH, PROGRESS_TRACK_WIDTH],
+  });
 
   return (
-    <View style={styles.container}>
+    <Animated.View style={[styles.container, { opacity: screenFade }]}>
       <StatusBar hidden={true} />
 
-      {/* Nền Gradient chuyên nghiệp Deep Sapphire -> Midnight Navy */}
+      {/* Ảnh khuôn viên ĐH Tây Nguyên mờ nhẹ tạo chiều sâu thực tế */}
+      <Image
+        source={require('../assets/images/images.jpg')}
+        style={styles.backdropImage}
+        resizeMode="cover"
+      />
+
+      {/* Lớp phủ chuyển sắc Deep Sapphire hiện đại */}
       <LinearGradient
-        colors={['#070D1F', '#0F1E42', '#152C63', '#0A132C']}
-        locations={[0, 0.4, 0.75, 1]}
+        colors={[
+          'rgba(6, 13, 34, 0.90)',
+          'rgba(13, 31, 82, 0.80)',
+          'rgba(10, 22, 58, 0.94)',
+          '#050B1D',
+        ]}
+        locations={[0, 0.36, 0.72, 1]}
         style={StyleSheet.absoluteFillObject}
       />
 
-      {/* Quầng sáng trang trí mềm mại phía sau Logo */}
-      <Animated.View
-        style={[
-          styles.glowCircle,
-          {
-            transform: [{ scale: pulseAnim }],
-            opacity: 0.25,
-          },
-        ]}
+      {/* Điểm nhấn ánh sáng tinh tế ở phần đỉnh */}
+      <LinearGradient
+        colors={['rgba(59, 130, 246, 0.22)', 'rgba(59, 130, 246, 0)']}
+        style={styles.topAtmosphere}
       />
 
-      {/* Khối trung tâm: Logo trường & Thương hiệu */}
-      <View style={styles.centerContent}>
+      {/* Khối trung tâm: Huy hiệu tròn + Tên thương hiệu */}
+      <View style={styles.centerSection}>
+        <View style={styles.emblemStage}>
+          <View style={styles.outerStaticOrbit} />
+
+          <Animated.View
+            style={[
+              styles.rippleRing,
+              {
+                opacity: rippleOpacity,
+                transform: [{ scale: rippleScale }],
+              },
+            ]}
+          />
+
+          <Animated.View
+            style={[
+              styles.glassMedallion,
+              {
+                opacity: logoOpacity,
+                transform: [{ scale: logoScale }],
+              },
+            ]}
+          >
+            <View style={styles.logoMask}>
+              <Image
+                source={require('../assets/images/favicon.png')}
+                style={styles.logoImage}
+                resizeMode="cover"
+              />
+            </View>
+          </Animated.View>
+        </View>
+
         <Animated.View
           style={[
-            styles.logoWrapper,
+            styles.brandBlock,
             {
-              opacity: logoOpacity,
-              transform: [{ scale: logoScale }],
+              opacity: contentOpacity,
+              transform: [{ translateY: contentTranslateY }],
             },
           ]}
         >
-          <View style={styles.logoContainer}>
-            <Image
-              source={require('../assets/images/favicon.png')}
-              style={styles.logoImage}
-              resizeMode="contain"
-            />
-          </View>
-        </Animated.View>
-
-        <Animated.View style={[styles.titleWrapper, { opacity: contentFade }]}>
-          <Text style={styles.appTitle}>SMART CAMPUS</Text>
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
+          <View style={styles.universityPill}>
+            <View style={styles.goldDot} />
             <Text style={styles.schoolTitle}>ĐẠI HỌC TÂY NGUYÊN</Text>
-            <View style={styles.dividerLine} />
           </View>
-          <Text style={styles.mottoText}>TAY NGUYEN UNIVERSITY • EST. 1977</Text>
+
+          <Text style={styles.appTitle}>SMART CAMPUS</Text>
+
+          <LinearGradient
+            colors={['#60A5FA', '#FBBF24']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.accentBar}
+          />
+
+          <Text style={styles.tagline}>
+            Cổng thông tin &amp; Tiện ích Sinh viên
+          </Text>
         </Animated.View>
       </View>
 
-      {/* Khối trạng thái nạp phía dưới */}
-      <Animated.View style={[styles.bottomContent, { opacity: contentFade }]}>
+      {/* Khối tải trạng thái tinh giản phía dưới */}
+      <Animated.View
+        style={[
+          styles.bottomDock,
+          {
+            paddingBottom: Math.max(insets.bottom, 20) + 14,
+            opacity: contentOpacity,
+          },
+        ]}
+      >
+        <View style={styles.progressTrack}>
+          <Animated.View
+            style={[
+              styles.progressBeamWrap,
+              { transform: [{ translateX: shimmerTranslateX }] },
+            ]}
+          >
+            <LinearGradient
+              colors={[
+                'rgba(96, 165, 250, 0)',
+                '#60A5FA',
+                '#E0F2FE',
+                'rgba(96, 165, 250, 0)',
+              ]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.progressBeam}
+            />
+          </Animated.View>
+        </View>
+
         <View style={styles.statusRow}>
-          <ActivityIndicator size="small" color="#60A5FA" style={styles.spinner} />
+          <ActivityIndicator
+            size="small"
+            color="#93C5FD"
+            style={styles.spinner}
+          />
           <Text style={styles.statusText}>{loadingText}</Text>
         </View>
 
-        <View style={styles.footerContainer}>
-          <Text style={styles.footerVersion}>Hệ sinh thái số sinh viên • v1.0.0</Text>
-          <Text style={styles.footerCopyright}>Bản quyền © Trường Đại học Tây Nguyên</Text>
-        </View>
+        <Text style={styles.versionText}>
+          Tay Nguyen University • v1.0.0
+        </Text>
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#070D1F',
+    backgroundColor: '#08112B',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  glowCircle: {
+  backdropImage: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0.22,
+  },
+  topAtmosphere: {
     position: 'absolute',
-    width: width * 0.75,
-    height: width * 0.75,
-    borderRadius: (width * 0.75) / 2,
-    backgroundColor: '#3B82F6',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '42%',
   },
-  centerContent: {
+  centerSection: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -40,
+    paddingHorizontal: 28,
+    marginTop: -28,
   },
-  logoWrapper: {
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 12,
-  },
-  logoContainer: {
-    width: 110,
-    height: 110,
-    borderRadius: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.96)',
-    padding: 12,
+  emblemStage: {
+    width: 148,
+    height: 148,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 22,
+  },
+  outerStaticOrbit: {
+    position: 'absolute',
+    width: 144,
+    height: 144,
+    borderRadius: 72,
+    borderWidth: 1,
+    borderColor: 'rgba(147, 197, 253, 0.14)',
+  },
+  rippleRing: {
+    position: 'absolute',
+    width: 112,
+    height: 112,
+    borderRadius: 56,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
+    borderColor: 'rgba(96, 165, 250, 0.7)',
+  },
+  glassMedallion: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    padding: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(191, 219, 254, 0.34)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#020617',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.45,
+    shadowRadius: 24,
+    elevation: 14,
+  },
+  logoMask: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    overflow: 'hidden',
+    backgroundColor: '#0F4C92',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   logoImage: {
-    width: '100%',
-    height: '100%',
+    width: '104%',
+    height: '104%',
   },
-  titleWrapper: {
+  brandBlock: {
     alignItems: 'center',
-    marginTop: 22,
   },
-  appTitle: {
-    fontSize: 27,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: 3,
-    textAlign: 'center',
-    textShadowColor: 'rgba(59, 130, 246, 0.6)',
-    textShadowOffset: { width: 0, height: 4 },
-    textShadowRadius: 12,
-  },
-  dividerRow: {
+  universityPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
-    gap: 8,
+    gap: 7,
+    paddingHorizontal: 13,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.20)',
+    marginBottom: 14,
   },
-  dividerLine: {
-    width: 24,
-    height: 1,
-    backgroundColor: 'rgba(147, 197, 253, 0.4)',
+  goldDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#FBBF24',
   },
   schoolTitle: {
-    fontSize: 12.5,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#E2E8F0',
+    letterSpacing: 1.8,
+  },
+  appTitle: {
+    fontSize: 30,
     fontWeight: '800',
-    color: '#FBBF24',
-    letterSpacing: 2,
+    color: '#FFFFFF',
+    letterSpacing: 2.2,
+    textAlign: 'center',
   },
-  mottoText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#94A3B8',
-    letterSpacing: 1.2,
-    marginTop: 6,
+  accentBar: {
+    width: 44,
+    height: 3,
+    borderRadius: 2,
+    marginTop: 12,
+    marginBottom: 11,
   },
-  bottomContent: {
+  tagline: {
+    fontSize: 13.5,
+    fontWeight: '500',
+    color: 'rgba(203, 213, 225, 0.88)',
+    letterSpacing: 0.3,
+    textAlign: 'center',
+  },
+  bottomDock: {
     position: 'absolute',
-    bottom: 42,
-    left: 20,
-    right: 20,
+    bottom: 0,
+    left: 24,
+    right: 24,
     alignItems: 'center',
+  },
+  progressTrack: {
+    width: PROGRESS_TRACK_WIDTH,
+    height: 3,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    overflow: 'hidden',
+    marginBottom: 14,
+  },
+  progressBeamWrap: {
+    width: PROGRESS_BEAM_WIDTH,
+    height: '100%',
+  },
+  progressBeam: {
+    width: '100%',
+    height: '100%',
   },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(30, 41, 59, 0.65)',
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   spinner: {
-    marginRight: 10,
+    marginRight: 6,
+    transform: [{ scale: 0.78 }],
   },
   statusText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '500',
-    color: '#E2E8F0',
-    letterSpacing: 0.3,
+    color: 'rgba(226, 232, 240, 0.86)',
+    letterSpacing: 0.2,
   },
-  footerContainer: {
-    alignItems: 'center',
-    gap: 3,
-  },
-  footerVersion: {
+  versionText: {
     fontSize: 11,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  footerCopyright: {
-    fontSize: 10,
-    fontWeight: '400',
-    color: '#475569',
+    fontWeight: '500',
+    color: 'rgba(148, 163, 184, 0.62)',
+    letterSpacing: 0.6,
   },
 });

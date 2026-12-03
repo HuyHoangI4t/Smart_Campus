@@ -6,6 +6,7 @@ import { CustomBottomNav } from '../../src/components/MainTabs';
 import { useTheme } from '../../src/context/ThemeContext';
 import { FloatingChatBot } from '../../src/features/chat';
 import { initSocket, onNewSos, isSelfSentSos } from '../../src/services/socketService';
+import { blurActiveElementOnWeb } from '../../src/utils/webFocus';
 import { handleIncomingSosAlert } from '../../src/services/notificationService';
 import {
   apiGetDashboard,
@@ -76,7 +77,16 @@ export default function MainLayout() {
   return (
     <View style={styles.container}>
       <Tabs
+        backBehavior="history"
         detachInactiveScreens={false}
+        screenListeners={{
+          blur: () => {
+            blurActiveElementOnWeb();
+          },
+          state: () => {
+            blurActiveElementOnWeb();
+          },
+        }}
         screenOptions={{
           headerShown: false,
           lazy: true,

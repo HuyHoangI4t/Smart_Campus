@@ -17,7 +17,7 @@ export async function apiGetMapLocations() {
 
   return deduplicateRequest(ttlKey, async () => {
     try {
-      const response = await fetchWithTimeout(`${API_BASE_URL}/map`);
+      const response = await fetchWithTimeout(`${API_BASE_URL}/campus/map`);
       const result = await handleResponse(response);
       if (result && result.locations) {
         setTtlCache(ttlKey, result, 60000); // 1 min
@@ -36,7 +36,7 @@ export async function apiGetCampusPaths() {
 
   return deduplicateRequest(ttlKey, async () => {
     try {
-      const response = await fetchWithTimeout(`${API_BASE_URL}/paths`);
+      const response = await fetchWithTimeout(`${API_BASE_URL}/campus/paths`);
       const result = await handleResponse(response);
       if (result && result.paths) {
         setTtlCache(ttlKey, result, 120000); // 2 mins
@@ -88,6 +88,54 @@ export async function syncPendingCampusReports(): Promise<void> {
       await saveLocalCache('@offline_pending_sos', remainingSos);
     }
   } catch {}
+}
+
+export interface FeedbackHistoryItem {
+  id: number;
+  title: string;
+  content: string;
+  category?: string;
+  rating?: number;
+  status?: string;
+  created_at?: string;
+}
+
+export async function apiGetMyFeedback(mssv?: string): Promise<{
+  success: boolean;
+  feedbacks: FeedbackHistoryItem[];
+  isOfflineCache?: boolean;
+}> {
+  const headers = await getAuthHeaders();
+  const actualMssv = mssv || (headers['X-MSSV'] && headers['X-MSSV'] !== 'guest' ? headers['X-MSSV'] : '');
+  const cacheKey = `@offline_my_feedback_${actualMssv || 'guest'}`;
+
+  if (!actualMssv) {
+    return { success: true, feedbacks: [] };
+  }
+
+  try {
+    const response = await fetchWithTimeout(
+      `${API_BASE_URL}/campus/feedback?mssv=${encodeURIComponent(actualMssv)}`,
+      { headers },
+      6000
+    );
+    const result = await handleResponse(response);
+    if (result && result.success && Array.isArray(result.feedbacks)) {
+      await saveLocalCache(cacheKey, result.feedbacks);
+      return { success: true, feedbacks: result.feedbacks, isOfflineCache: false };
+    }
+    const local = await readLocalCache<FeedbackHistoryItem[]>(cacheKey);
+    if (local?.data) {
+      return { success: true, feedbacks: local.data, isOfflineCache: true };
+    }
+    return { success: false, feedbacks: [] };
+  } catch {
+    const local = await readLocalCache<FeedbackHistoryItem[]>(cacheKey);
+    if (local?.data) {
+      return { success: true, feedbacks: local.data, isOfflineCache: true };
+    }
+    return { success: false, feedbacks: [] };
+  }
 }
 
 export async function apiSubmitFeedback(payload: {

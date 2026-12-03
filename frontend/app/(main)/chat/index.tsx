@@ -184,6 +184,7 @@ export default function ChatBotScreen() {
           type: article.type || "news",
           imageUrl: finalImgUrl,
           isFallback: "false",
+          returnTo: "/(main)/chat",
           attachments:
             article.attachments && article.attachments.length > 0
               ? JSON.stringify(article.attachments)

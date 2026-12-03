@@ -60,18 +60,18 @@ export function LoginView() {
     >
       {/* Hiệu ứng ánh sáng nền đa tầng */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="login-hero-glow w-[500px] h-[500px] bg-blue-600/20 rounded-full -top-24 -left-24" />
-        <div className="login-hero-glow w-[450px] h-[450px] bg-indigo-600/15 rounded-full -bottom-20 -right-20" />
+        <div className="login-hero-glow w-125 h-125 bg-blue-600/20 rounded-full -top-24 -left-24" />
+        <div className="login-hero-glow w-112.5 h-112.5 bg-indigo-600/15 rounded-full -bottom-20 -right-20" />
       </div>
 
       {/* Khung chính Split Layout */}
       <div className="w-full max-w-4xl max-h-[94vh] rounded-3xl overflow-hidden shadow-2xl border border-slate-700/60 grid grid-cols-1 lg:grid-cols-12 bg-slate-900/90 backdrop-blur-2xl relative z-10 animate-fade-in my-auto">
         {/* CỘT TRÁI: SHOWCASE THƯƠNG HIỆU & HỆ THỐNG SMART CAMPUS */}
-        <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-800/80 bg-gradient-to-br from-slate-900/95 via-brand-950/40 to-slate-900/95 relative overflow-hidden">
+        <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-800/80 bg-linear-to-br from-slate-900/95 via-brand-950/40 to-slate-900/95 relative overflow-hidden">
           <div>
             <div className="flex items-center justify-between mb-8">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 bg-gradient-to-tr from-brand-600 to-blue-500 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-500/25 border border-white/20">
+                <div className="w-12 h-12 bg-linear-to-tr from-brand-600 to-blue-500 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-500/25 border border-white/20">
                   <Shield className="w-6 h-6 text-white" />
                 </div>
                 <div>
@@ -95,7 +95,7 @@ export function LoginView() {
               </span>
               <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight">
                 Quản Trị Khuôn Viên Số <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-sky-300 to-teal-300">
+                <span className="text-transparent bg-clip-text bg-linear-to-r from-blue-400 via-sky-300 to-teal-300">
                   Thời Gian Thực &amp; Thông Minh
                 </span>
               </h1>
@@ -249,7 +249,7 @@ export function LoginView() {
                 type="submit"
                 id="loginSubmitBtn"
                 disabled={loading}
-                className="w-full py-3.5 bg-gradient-to-r from-brand-700 via-blue-600 to-indigo-700 hover:from-brand-800 hover:to-indigo-800 disabled:opacity-70 text-white rounded-xl font-bold text-sm transition shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 mt-2 cursor-pointer"
+                className="w-full py-3.5 bg-linear-to-r from-brand-700 via-blue-600 to-indigo-700 hover:from-brand-800 hover:to-indigo-800 disabled:opacity-70 text-white rounded-xl font-bold text-sm transition shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 mt-2 cursor-pointer"
               >
                 {loading ? (
                   <>

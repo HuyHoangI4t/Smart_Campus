@@ -88,34 +88,39 @@ export const HomeAlertsSection = React.memo(function HomeAlertsSection({
             }
 
             return (
-              <Pressable
+              <View
                 key={item.id}
-                onPress={() => handleAlertPress(item)}
-                style={({ pressed }) => [
+                style={[
                   styles.itemCard,
                   {
                     backgroundColor: bg,
                     borderColor: border,
                   },
-                  pressed && styles.itemCardPressed,
                 ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Thông báo: ${item.title}`}
               >
-                <Feather name={iconName} size={18} color={iconColor} />
-                <View style={styles.itemContent}>
-                  <Text style={[styles.itemTitle, { color: colors.text }]} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  <Text style={[styles.itemDate, { color: colors.textSecondary }]}>
-                    {item.date || item.subtitle || "Hôm nay"}
-                  </Text>
-                </View>
+                <Pressable
+                  onPress={() => handleAlertPress(item)}
+                  style={({ pressed }) => [
+                    styles.itemMainArea,
+                    pressed && styles.itemCardPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Thông báo: ${item.title}`}
+                >
+                  <Feather name={iconName} size={18} color={iconColor} />
+                  <View style={styles.itemContent}>
+                    <Text style={[styles.itemTitle, { color: colors.text }]} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <Text style={[styles.itemDate, { color: colors.textSecondary }]}>
+                      {item.date || item.subtitle || "Hôm nay"}
+                    </Text>
+                  </View>
+                </Pressable>
 
                 {onDismissAlert ? (
                   <TouchableOpacity
-                    onPress={(e) => {
-                      e.stopPropagation();
+                    onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                       onDismissAlert(item.id);
                     }}
@@ -129,7 +134,7 @@ export const HomeAlertsSection = React.memo(function HomeAlertsSection({
                 ) : (
                   <Feather name="chevron-right" size={16} color={colors.textSubtle} />
                 )}
-              </Pressable>
+              </View>
             );
           })}
         </View>
@@ -204,6 +209,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 12,
     minHeight: 56, // Touch target đảm bảo >= 44pt
+  },
+  itemMainArea: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
   },
   itemCardPressed: {
     opacity: 0.88,

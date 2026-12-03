@@ -308,6 +308,15 @@ ${LEAFLET_JS}
     var campusPathsData = ${campusPathsJson} || [];
     var gatesData = ${gatesJson} || [];
 
+    function postBridgeMessage(payload) {
+      var serialized = typeof payload === 'string' ? payload : JSON.stringify(payload);
+      if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+        window.ReactNativeWebView.postMessage(serialized);
+      } else if (window.parent && window.parent !== window) {
+        window.parent.postMessage(serialized, '*');
+      }
+    }
+
     function getPathBranches(rawCoords) {
       if (!rawCoords) return [];
       var coords = rawCoords;
@@ -430,12 +439,10 @@ ${LEAFLET_JS}
           newBearing = ((newBearing % 360) + 360) % 360;
           applyBearing(newBearing, false);
 
-          if (window.ReactNativeWebView) {
-            window.ReactNativeWebView.postMessage(JSON.stringify({
-              type: 'MANUAL_ROTATE',
-              bearing: Math.round(newBearing)
-            }));
-          }
+          postBridgeMessage({
+            type: 'MANUAL_ROTATE',
+            bearing: Math.round(newBearing)
+          });
         }
       }
     }, { passive: true });
@@ -599,14 +606,12 @@ ${LEAFLET_JS}
         marker.on('click', function() {
           setActiveMarker(loc.id);
           computeRouteDistanceToLoc(loc.lat, loc.lng, function(distMeters, durMin) {
-            if (window.ReactNativeWebView) {
-              window.ReactNativeWebView.postMessage(JSON.stringify({
-                type: 'SELECT_LOCATION',
-                id: loc.id,
-                distanceMeters: distMeters,
-                durationMinutes: durMin
-              }));
-            }
+            postBridgeMessage({
+              type: 'SELECT_LOCATION',
+              id: loc.id,
+              distanceMeters: distMeters,
+              durationMinutes: durMin
+            });
           });
         });
 
@@ -619,11 +624,9 @@ ${LEAFLET_JS}
     // Click vào vùng trống bản đồ để bỏ chọn địa điểm
     map.on('click', function() {
       setActiveMarker(null);
-      if (window.ReactNativeWebView) {
-        window.ReactNativeWebView.postMessage(JSON.stringify({
-          type: 'DESELECT_LOCATION'
-        }));
-      }
+      postBridgeMessage({
+        type: 'DESELECT_LOCATION'
+      });
     });
 
     function setActiveMarker(locId) {
@@ -1503,16 +1506,14 @@ ${LEAFLET_JS}
         duration: 0.6
       });
 
-      if (window.ReactNativeWebView) {
-        window.ReactNativeWebView.postMessage(JSON.stringify({
-          type: 'ROUTE_INFO',
-          distanceMeters: distanceMeters,
-          durationMinutes: durationMinutes,
-          gateId: gateInfo ? gateInfo.id : null,
-          gateName: gateInfo ? gateInfo.name : null,
-          bearing: routeBearing
-        }));
-      }
+      postBridgeMessage({
+        type: 'ROUTE_INFO',
+        distanceMeters: distanceMeters,
+        durationMinutes: durationMinutes,
+        gateId: gateInfo ? gateInfo.id : null,
+        gateName: gateInfo ? gateInfo.name : null,
+        bearing: routeBearing
+      });
     }
 
     // Cập nhật tiến trình đi bộ thời gian thực:
@@ -1542,14 +1543,12 @@ ${LEAFLET_JS}
         if (activeRouteState.remainingGlow) {
           activeRouteState.remainingGlow.setLatLngs([]);
         }
-        if (window.ReactNativeWebView) {
-          window.ReactNativeWebView.postMessage(JSON.stringify({
-            type: 'ROUTE_PROGRESS',
-            remainingDistanceMeters: 0,
-            remainingMinutes: 0,
-            arrived: true
-          }));
-        }
+        postBridgeMessage({
+          type: 'ROUTE_PROGRESS',
+          remainingDistanceMeters: 0,
+          remainingMinutes: 0,
+          arrived: true
+        });
         return;
       }
 
@@ -1673,14 +1672,12 @@ ${LEAFLET_JS}
       remDist = Math.round(remDist);
       var remMinutes = Math.max(remDist > 0 ? 1 : 0, Math.round(remDist / 80));
 
-      if (window.ReactNativeWebView) {
-        window.ReactNativeWebView.postMessage(JSON.stringify({
-          type: 'ROUTE_PROGRESS',
-          remainingDistanceMeters: remDist,
-          remainingMinutes: remMinutes,
-          arrived: remDist <= 8
-        }));
-      }
+      postBridgeMessage({
+        type: 'ROUTE_PROGRESS',
+        remainingDistanceMeters: remDist,
+        remainingMinutes: remMinutes,
+        arrived: remDist <= 8
+      });
     }
 
     // Tự động tính toán lại lộ trình khi người dùng đi lệch hoặc chọn lối đi bộ khác
@@ -1718,15 +1715,13 @@ ${LEAFLET_JS}
           activeRouteState.remainingGlow.setLatLngs(finalCoords);
         }
 
-        if (window.ReactNativeWebView) {
-          window.ReactNativeWebView.postMessage(JSON.stringify({
-            type: 'ROUTE_PROGRESS',
-            remainingDistanceMeters: dist,
-            remainingMinutes: dur,
-            arrived: dist <= 8,
-            rerouted: true
-          }));
-        }
+        postBridgeMessage({
+          type: 'ROUTE_PROGRESS',
+          remainingDistanceMeters: dist,
+          remainingMinutes: dur,
+          arrived: dist <= 8,
+          rerouted: true
+        });
       });
     }
 
@@ -1987,15 +1982,19 @@ ${LEAFLET_JS}
             map.flyTo(centerData, 17, { animate: true, duration: 1.0 });
             break;
 
+          case 'PING_READY':
+            postBridgeMessage({ type: 'MAP_READY' });
+            break;
+
           case 'REQUEST_LOCATION_DISTANCE':
             computeRouteDistanceToLoc(msg.lat, msg.lng, function(distMeters, durMin) {
-              if (window.ReactNativeWebView && distMeters !== null && distMeters !== undefined) {
-                window.ReactNativeWebView.postMessage(JSON.stringify({
+              if (distMeters !== null && distMeters !== undefined) {
+                postBridgeMessage({
                   type: 'LOCATION_DISTANCE_RESULT',
                   id: msg.id,
                   distanceMeters: distMeters,
                   durationMinutes: durMin
-                }));
+                });
               }
             });
             break;
@@ -2005,9 +2004,7 @@ ${LEAFLET_JS}
       }
     }
 
-    if (window.ReactNativeWebView) {
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'MAP_READY' }));
-    }
+    postBridgeMessage({ type: 'MAP_READY' });
   </script>
 </body>
 </html>`;

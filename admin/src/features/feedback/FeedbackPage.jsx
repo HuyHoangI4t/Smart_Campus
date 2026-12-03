@@ -8,11 +8,13 @@ import {
   CheckCheck,
   Eye,
   Trash2,
+  Star,
 } from 'lucide-react';
 import AdminAPI from '../../services/api';
 import { subscribeSocketEvent } from '../../services/socketService';
 import { useToast } from '../../context/ToastContext';
 import { formatCategory, formatDateTime } from '../../utils/formatters';
+import { StarRatingBadge } from '../../components/StarRatingBadge';
 import { FeedbackDetailModal } from './FeedbackDetailModal';
 
 export function FeedbackPage({
@@ -117,9 +119,20 @@ export function FeedbackPage({
 
   if (!isActive) return null;
 
+  const ratedItems = feedbackList.filter((f) => Number(f.rating) >= 1);
+  const avgRating =
+    ratedItems.length > 0
+      ? (
+          ratedItems.reduce(
+            (sum, f) => sum + Math.min(5, Math.max(1, Math.round(Number(f.rating)))),
+            0
+          ) / ratedItems.length
+        ).toFixed(1)
+      : null;
+
   return (
     <section id="tab-feedback" className="space-y-4 animate-fade-in">
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div>
           <h4 className="font-bold text-sm text-slate-800">
             Danh Sách Ý Kiến &amp; Phản Ánh Sinh Viên
@@ -128,9 +141,17 @@ export function FeedbackPage({
             Tiếp nhận khiếu nại, góp ý về cơ sở vật chất, giảng dạy và khuôn viên
           </p>
         </div>
-        <span id="feedbackCountLabel" className="text-xs text-slate-500 font-medium">
-          {loading ? 'Đang tải...' : `Tổng cộng: ${feedbackList.length} phản ánh`}
-        </span>
+        <div className="flex items-center gap-2.5">
+          {avgRating && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-700">
+              <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+              Trung bình: {avgRating}/5
+            </span>
+          )}
+          <span id="feedbackCountLabel" className="text-xs text-slate-500 font-medium">
+            {loading ? 'Đang tải...' : `Tổng cộng: ${feedbackList.length} phản ánh`}
+          </span>
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
@@ -141,6 +162,7 @@ export function FeedbackPage({
                 <th className="w-12 text-center">STT</th>
                 <th>Sinh Viên</th>
                 <th>Chuyên Mục</th>
+                <th>Đánh Giá</th>
                 <th>Trạng Thái</th>
                 <th>Nội Dung Phản Ánh</th>
                 <th>Thời Gian</th>
@@ -150,13 +172,13 @@ export function FeedbackPage({
             <tbody id="feedbackTableBody">
               {loading && feedbackList.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
                     Đang tải danh sách phản ánh...
                   </td>
                 </tr>
               ) : feedbackList.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
                     <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-40" />
                     <p className="text-sm font-medium">Chưa có ý kiến phản hồi nào từ sinh viên</p>
                   </td>
@@ -183,6 +205,9 @@ export function FeedbackPage({
                       <span className="inline-block px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold">
                         {formatCategory(f.category || f.chuyen_muc)}
                       </span>
+                    </td>
+                    <td className="whitespace-nowrap">
+                      <StarRatingBadge rating={f.rating} compact />
                     </td>
                     <td>
                       {f.status === 'Đã giải quyết' ? (

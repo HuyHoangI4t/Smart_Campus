@@ -58,7 +58,17 @@ export default function MapScreen() {
   }>();
 
   const webViewRef = useRef<WebView>(null);
+  const webIframeRef = useRef<HTMLIFrameElement | null>(null);
   const isMapReadyRef = useRef<boolean>(false);
+
+  const sendToMap = useCallback((payload: Record<string, any>) => {
+    const serialized = JSON.stringify(payload);
+    if (Platform.OS === "web") {
+      webIframeRef.current?.contentWindow?.postMessage(serialized, "*");
+    } else {
+      webViewRef.current?.postMessage(serialized);
+    }
+  }, []);
 
   const { defaultSatelliteMap, compassEnabled, colors } = useTheme();
 
@@ -97,42 +107,34 @@ export default function MapScreen() {
     stopAllTracking,
   } = useMapGps({
     onLocationUpdated: useCallback((coords: UserCoords, accuracy: number, centerOnUser: boolean) => {
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "UPDATE_USER_LOCATION",
+      sendToMap({
+        type: "UPDATE_USER_LOCATION",
+        lat: coords.latitude,
+        lng: coords.longitude,
+        accuracy: accuracy || 10,
+        centerOnUser: !!centerOnUser,
+      });
+      if (centerOnUser) {
+        sendToMap({
+          type: "FOCUS_LOCATION",
           lat: coords.latitude,
           lng: coords.longitude,
-          accuracy: accuracy || 10,
-          centerOnUser: !!centerOnUser,
-        })
-      );
-      if (centerOnUser) {
-        webViewRef.current?.postMessage(
-          JSON.stringify({
-            type: "FOCUS_LOCATION",
-            lat: coords.latitude,
-            lng: coords.longitude,
-          })
-        );
+        });
       }
-    }, []),
+    }, [sendToMap]),
     onBearingUpdated: useCallback((b: number, animated: boolean) => {
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "SET_BEARING",
-          bearing: b,
-          animated: animated,
-        })
-      );
-    }, []),
+      sendToMap({
+        type: "SET_BEARING",
+        bearing: b,
+        animated: animated,
+      });
+    }, [sendToMap]),
     onHeadingUpdated: useCallback((h: number) => {
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "UPDATE_USER_HEADING",
-          heading: h,
-        })
-      );
-    }, []),
+      sendToMap({
+        type: "UPDATE_USER_HEADING",
+        heading: h,
+      });
+    }, [sendToMap]),
   });
 
   // Hook quản lý dữ liệu bản đồ, đường đi bộ, tìm kiếm & khoảng cách (Có Memory Cache + Storage)
@@ -168,24 +170,20 @@ export default function MapScreen() {
     onFocusLocation: useCallback((matched: LocationItem) => {
       setActiveRoute(null);
       if (isMapReadyRef.current) {
-        webViewRef.current?.postMessage(
-          JSON.stringify({
-            type: "FOCUS_LOCATION",
-            id: matched.id,
-            lat: matched.lat,
-            lng: matched.lng,
-          })
-        );
-        webViewRef.current?.postMessage(
-          JSON.stringify({
-            type: "REQUEST_LOCATION_DISTANCE",
-            id: matched.id,
-            lat: matched.lat,
-            lng: matched.lng,
-          })
-        );
+        sendToMap({
+          type: "FOCUS_LOCATION",
+          id: matched.id,
+          lat: matched.lat,
+          lng: matched.lng,
+        });
+        sendToMap({
+          type: "REQUEST_LOCATION_DISTANCE",
+          id: matched.id,
+          lat: matched.lat,
+          lng: matched.lng,
+        });
       }
-    }, []),
+    }, [sendToMap]),
   });
 
   // Khoảng cách lộ trình đi bộ thực tế tính từ vị trí người dùng (User Location)
@@ -215,81 +213,65 @@ export default function MapScreen() {
     }, [fetchRealGpsLocation, stopAllTracking])
   );
 
-  // Đồng bộ chế độ la bàn sang WebView
+  // Đồng bộ chế độ la bàn sang WebView / Web iframe
   useEffect(() => {
-    webViewRef.current?.postMessage(
-      JSON.stringify({
-        type: "SET_COMPASS_MODE",
-        active: compassMode,
-      })
-    );
-  }, [compassMode]);
+    sendToMap({
+      type: "SET_COMPASS_MODE",
+      active: compassMode,
+    });
+  }, [compassMode, sendToMap]);
 
-  // Khi bản đồ sẵn sàng trong WebView
+  // Khi bản đồ sẵn sàng trong WebView / Web iframe
   const handleMapReady = useCallback(() => {
     isMapReadyRef.current = true;
     resetBearing();
-    webViewRef.current?.postMessage(
-      JSON.stringify({
-        type: "SET_COMPASS_MODE",
-        active: compassMode,
-      })
-    );
+    sendToMap({
+      type: "SET_COMPASS_MODE",
+      active: compassMode,
+    });
     if (userLocation) {
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "UPDATE_USER_LOCATION",
-          lat: userLocation.latitude,
-          lng: userLocation.longitude,
-          accuracy: 10,
-          centerOnUser: true,
-        })
-      );
+      sendToMap({
+        type: "UPDATE_USER_LOCATION",
+        lat: userLocation.latitude,
+        lng: userLocation.longitude,
+        accuracy: 10,
+        centerOnUser: true,
+      });
     }
     if (selectedLoc) {
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "FOCUS_LOCATION",
-          id: selectedLoc.id,
-          lat: selectedLoc.lat,
-          lng: selectedLoc.lng,
-        })
-      );
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "REQUEST_LOCATION_DISTANCE",
-          id: selectedLoc.id,
-          lat: selectedLoc.lat,
-          lng: selectedLoc.lng,
-        })
-      );
+      sendToMap({
+        type: "FOCUS_LOCATION",
+        id: selectedLoc.id,
+        lat: selectedLoc.lat,
+        lng: selectedLoc.lng,
+      });
+      sendToMap({
+        type: "REQUEST_LOCATION_DISTANCE",
+        id: selectedLoc.id,
+        lat: selectedLoc.lat,
+        lng: selectedLoc.lng,
+      });
     }
     // Lớp bản đồ theo cấu hình cài đặt người dùng
     const initialLayer = defaultSatelliteMap ? "satellite" : "osm";
     setMapLayer(initialLayer);
-    webViewRef.current?.postMessage(
-      JSON.stringify({
-        type: "SWITCH_LAYER",
-        layer: initialLayer,
-      })
-    );
+    sendToMap({
+      type: "SWITCH_LAYER",
+      layer: initialLayer,
+    });
     if (locations && locations.length > 0) {
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "UPDATE_LOCATIONS",
-          locations: locations,
-        })
-      );
+      sendToMap({
+        type: "UPDATE_LOCATIONS",
+        locations: locations,
+      });
     }
     if (campusPaths && campusPaths.length > 0) {
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "SET_CAMPUS_PATHS",
-          paths: campusPaths,
-        })
-      );
+      sendToMap({
+        type: "SET_CAMPUS_PATHS",
+        paths: campusPaths,
+      });
     }
-  }, [userLocation, selectedLoc, locations, campusPaths, resetBearing, defaultSatelliteMap, compassMode]);
+  }, [userLocation, selectedLoc, locations, campusPaths, resetBearing, defaultSatelliteMap, compassMode, sendToMap]);
 
   // Ref lưu mốc yêu cầu tính khoảng cách gần nhất để triệt tiêu bridge message spam
   const lastDistanceRequestRef = useRef<{ locId?: number; lat?: number; lng?: number }>({});
@@ -308,29 +290,25 @@ export default function MapScreen() {
           lat: userLocation.latitude,
           lng: userLocation.longitude,
         };
-        webViewRef.current?.postMessage(
-          JSON.stringify({
-            type: "REQUEST_LOCATION_DISTANCE",
-            id: selectedLoc.id,
-            lat: selectedLoc.lat,
-            lng: selectedLoc.lng,
-          })
-        );
+        sendToMap({
+          type: "REQUEST_LOCATION_DISTANCE",
+          id: selectedLoc.id,
+          lat: selectedLoc.lat,
+          lng: selectedLoc.lng,
+        });
       }
     }
-  }, [userLocation, selectedLoc]);
+  }, [userLocation, selectedLoc, sendToMap]);
 
   // Đồng bộ mạng lưới lối đi ngay khi tải xong từ Cache/API sang WebView (tránh trường hợp Map ready trước khi Paths nạp xong)
   useEffect(() => {
     if (isMapReadyRef.current && campusPaths && campusPaths.length > 0) {
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "SET_CAMPUS_PATHS",
-          paths: campusPaths,
-        })
-      );
+      sendToMap({
+        type: "SET_CAMPUS_PATHS",
+        paths: campusPaths,
+      });
     }
-  }, [campusPaths]);
+  }, [campusPaths, sendToMap]);
 
   // Tự động ẩn thanh Tab Navigation khi đang chỉ đường để tối đa không gian hiển thị như Google Maps
   useEffect(() => {
@@ -412,20 +390,33 @@ export default function MapScreen() {
     [handleMapReady, locations, setSelectedLoc, setShowSuggestions, stopCompassTracking, setBearing, dismissSelectedLoc]
   );
 
+  // Lắng nghe sự kiện postMessage từ iframe bản đồ khi chạy trên trình duyệt Web
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const onWindowMessage = (event: MessageEvent) => {
+      if (webIframeRef.current?.contentWindow && event.source !== webIframeRef.current.contentWindow) {
+        return;
+      }
+      if (!event.data) return;
+      const serialized = typeof event.data === "string" ? event.data : JSON.stringify(event.data);
+      handleWebViewMessage({ nativeEvent: { data: serialized } });
+    };
+    window.addEventListener("message", onWindowMessage);
+    return () => window.removeEventListener("message", onWindowMessage);
+  }, [handleWebViewMessage]);
+
   // Chọn danh mục bộ lọc
   const handleSelectCategory = useCallback(
     (catId: string) => {
       Keyboard.dismiss();
       setSelectedCategory(catId);
       setShowSuggestions(false);
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "FILTER_CATEGORY",
-          category: catId,
-        })
-      );
+      sendToMap({
+        type: "FILTER_CATEGORY",
+        category: catId,
+      });
     },
-    [setSelectedCategory, setShowSuggestions]
+    [setSelectedCategory, setShowSuggestions, sendToMap]
   );
 
   // Chọn một địa điểm cụ thể
@@ -448,25 +439,21 @@ export default function MapScreen() {
       setIsRoutingActive(false);
       setTabBarVisible(true);
 
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "FOCUS_LOCATION",
-          id: loc.id,
-          lat: loc.lat,
-          lng: loc.lng,
-        })
-      );
+      sendToMap({
+        type: "FOCUS_LOCATION",
+        id: loc.id,
+        lat: loc.lat,
+        lng: loc.lng,
+      });
 
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "REQUEST_LOCATION_DISTANCE",
-          id: loc.id,
-          lat: loc.lat,
-          lng: loc.lng,
-        })
-      );
+      sendToMap({
+        type: "REQUEST_LOCATION_DISTANCE",
+        id: loc.id,
+        lat: loc.lat,
+        lng: loc.lng,
+      });
     },
-    [search, setSelectedLoc, setTargetRoom, setSearch, setShowSuggestions]
+    [search, setSelectedLoc, setTargetRoom, setSearch, setShowSuggestions, sendToMap]
   );
 
   // Xử lý submit tìm kiếm
@@ -483,19 +470,17 @@ export default function MapScreen() {
   const handleToggleLayer = useCallback(() => {
     const next = mapLayer === "osm" ? "satellite" : "osm";
     setMapLayer(next);
-    webViewRef.current?.postMessage(
-      JSON.stringify({
-        type: "SWITCH_LAYER",
-        layer: next,
-      })
-    );
-  }, [mapLayer]);
+    sendToMap({
+      type: "SWITCH_LAYER",
+      layer: next,
+    });
+  }, [mapLayer, sendToMap]);
 
   // Đặt lại góc nhìn toàn cảnh trường
   const handleResetView = useCallback(() => {
     resetBearing();
-    webViewRef.current?.postMessage(JSON.stringify({ type: "RESET_VIEW" }));
-  }, [resetBearing]);
+    sendToMap({ type: "RESET_VIEW" });
+  }, [resetBearing, sendToMap]);
 
   // Kích hoạt chỉ đường đi bộ trực tiếp ngay trên bản đồ khuôn viên
   const handleStartInAppDirections = useCallback(async (forcedGateId?: any) => {
@@ -535,28 +520,24 @@ export default function MapScreen() {
     startPositionWatch();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     if (origCoords) {
-      webViewRef.current?.postMessage(
-        JSON.stringify({
-          type: "UPDATE_USER_LOCATION",
-          lat: origCoords.latitude,
-          lng: origCoords.longitude,
-          accuracy: 10,
-          centerOnUser: true,
-        })
-      );
+      sendToMap({
+        type: "UPDATE_USER_LOCATION",
+        lat: origCoords.latitude,
+        lng: origCoords.longitude,
+        accuracy: 10,
+        centerOnUser: true,
+      });
     }
 
-    webViewRef.current?.postMessage(
-      JSON.stringify({
-        type: "DRAW_ROUTE",
-        origin: orig,
-        destination: { lat: selectedLoc.lat, lng: selectedLoc.lng },
-        originName: origCoords ? (currentLocationName || "GPS thực tế") : "Cổng trước [Mặc định]",
-        destinationName: selectedLoc.name,
-        gateId: typeof gateToUse === "string" ? gateToUse : undefined,
-      })
-    );
-  }, [selectedLoc, userLocation, fetchRealGpsLocation, startPositionWatch, selectedLocRouteDistance, computedDistanceKm, computedWalkingMinutes, currentLocationName, selectedGateId]);
+    sendToMap({
+      type: "DRAW_ROUTE",
+      origin: orig,
+      destination: { lat: selectedLoc.lat, lng: selectedLoc.lng },
+      originName: origCoords ? (currentLocationName || "GPS thực tế") : "Cổng trước [Mặc định]",
+      destinationName: selectedLoc.name,
+      gateId: typeof gateToUse === "string" ? gateToUse : undefined,
+    });
+  }, [selectedLoc, userLocation, fetchRealGpsLocation, startPositionWatch, selectedLocRouteDistance, computedDistanceKm, computedWalkingMinutes, currentLocationName, selectedGateId, sendToMap]);
 
   // Đổi cổng vào khác khi dẫn đường từ ngoài trường (Lê Duẩn <-> Y Wang <-> Bệnh viện)
   const handleSwitchGate = useCallback((targetGateId?: string) => {
@@ -584,8 +565,8 @@ export default function MapScreen() {
     setSelectedLocRouteDistance(null);
     setTabBarVisible(true);
     stopPositionWatch();
-    webViewRef.current?.postMessage(JSON.stringify({ type: "CLEAR_ROUTE" }));
-  }, [stopPositionWatch]);
+    sendToMap({ type: "CLEAR_ROUTE" });
+  }, [stopPositionWatch, sendToMap]);
 
   // Mở app Google Maps bên ngoài
   const handleOpenExternalGoogleMaps = useCallback(() => {
@@ -700,29 +681,46 @@ export default function MapScreen() {
           overflow: "hidden",
         }}
       >
-          {/* WebView Tối ưu CPU, RAM, GPU */}
-          <WebView
-            ref={webViewRef}
-            originWhitelist={["*"]}
-            source={mapHtmlSource}
-            onMessage={handleWebViewMessage}
-            style={{ flex: 1, backgroundColor: "#F8FAFC" }}
-            javaScriptEnabled={true}
-            domStorageEnabled={true}
-            geolocationEnabled={true}
-            cacheEnabled={true}
-            cacheMode="LOAD_CACHE_ELSE_NETWORK"
-            androidLayerType="none"
-            mixedContentMode="always"
-            allowsInlineMediaPlayback={true}
-            startInLoadingState={true}
-            scrollEnabled={false}
-            showsHorizontalScrollIndicator={false}
-            showsVerticalScrollIndicator={false}
-            overScrollMode="never"
-            bounces={false}
-            renderLoading={() => <MapSkeleton />}
-          />
+          {/* Bản đồ Leaflet: dùng iframe gốc trên trình duyệt Web, WebView tối ưu trên Android/iOS */}
+          {Platform.OS === "web" ? (
+            React.createElement("iframe", {
+              ref: webIframeRef,
+              srcDoc: mapHtmlSource.html,
+              title: "Bản đồ khuôn viên Đại học Tây Nguyên",
+              allow: "geolocation",
+              onLoad: () => sendToMap({ type: "PING_READY" }),
+              style: {
+                width: "100%",
+                height: "100%",
+                border: "none",
+                display: "block",
+                backgroundColor: "#F8FAFC",
+              },
+            })
+          ) : (
+            <WebView
+              ref={webViewRef}
+              originWhitelist={["*"]}
+              source={mapHtmlSource}
+              onMessage={handleWebViewMessage}
+              style={{ flex: 1, backgroundColor: "#F8FAFC" }}
+              javaScriptEnabled={true}
+              domStorageEnabled={true}
+              geolocationEnabled={true}
+              cacheEnabled={true}
+              cacheMode="LOAD_CACHE_ELSE_NETWORK"
+              androidLayerType="none"
+              mixedContentMode="always"
+              allowsInlineMediaPlayback={true}
+              startInLoadingState={true}
+              scrollEnabled={false}
+              showsHorizontalScrollIndicator={false}
+              showsVerticalScrollIndicator={false}
+              overScrollMode="never"
+              bounces={false}
+              renderLoading={() => <MapSkeleton />}
+            />
+          )}
 
           {/* ── THANH CHUYỂN CỔNG NỔI PHÍA TRÊN (DƯỚI HEADER) KHI ĐANG CHỈ ĐƯỜNG ── */}
           {isRoutingActive && (

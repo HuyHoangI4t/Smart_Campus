@@ -3,6 +3,7 @@ import { X, Check, Clock } from 'lucide-react';
 import AdminAPI from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { formatCategory, formatDateTime } from '../../utils/formatters';
+import { StarRatingBadge } from '../../components/StarRatingBadge';
 
 export function FeedbackDetailModal({ open, item, onClose, onStatusUpdated }) {
   const { showToast } = useToast();
@@ -66,7 +67,7 @@ export function FeedbackDetailModal({ open, item, onClose, onStatusUpdated }) {
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider">
                 Chuyên mục
@@ -74,6 +75,14 @@ export function FeedbackDetailModal({ open, item, onClose, onStatusUpdated }) {
               <p id="fbModalCategory" className="text-xs font-semibold text-brand-800 mt-0.5">
                 {formatCategory(item.category || item.chuyen_muc)}
               </p>
+            </div>
+            <div>
+              <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider">
+                Mức hài lòng
+              </span>
+              <div id="fbModalRating" className="mt-1">
+                <StarRatingBadge rating={item.rating} compact />
+              </div>
             </div>
             <div>
               <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider">

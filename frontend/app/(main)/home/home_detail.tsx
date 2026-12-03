@@ -84,6 +84,7 @@ export default function HomeDetailScreen() {
     imageUrl?: string;
     isFallback?: string;
     attachments?: string;
+    returnTo?: string;
   }>();
 
   // Chế độ cỡ chữ đọc bài (0: 15px, 1: 17px, 2: 19px)
@@ -154,10 +155,14 @@ export default function HomeDetailScreen() {
   const handleBack = useCallback(() => {
     if (router.canGoBack()) {
       router.back();
-    } else {
-      router.replace("/(main)/home");
+      return;
     }
-  }, [router]);
+    if (params.returnTo) {
+      router.replace(params.returnTo as any);
+      return;
+    }
+    router.replace("/(main)/home");
+  }, [params.returnTo, router]);
 
   // Luôn cuộn ngay về đỉnh trang mỗi khi màn hình được kích hoạt / hiển thị và kiểm tra quyền đăng nhập
   useFocusEffect(

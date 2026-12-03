@@ -619,7 +619,7 @@ export const CampusMapCard = forwardRef(function CampusMapCard(
 
           const dist = calculateBranchDistance(branch);
           const popupEl = document.createElement('div');
-          popupEl.className = 'p-1.5 font-sans text-xs min-w-[190px]';
+          popupEl.className = 'p-1.5 font-sans text-xs min-w-47.5';
           popupEl.innerHTML = `
             <div class="flex items-center gap-1.5 font-bold text-slate-900 mb-1.5">
               <span class="w-3 h-3 rounded-full inline-block shrink-0 shadow-sm" style="background:${color}"></span>
@@ -780,14 +780,14 @@ export const CampusMapCard = forwardRef(function CampusMapCard(
 
       {/* Map Container */}
       <div
-        className="relative w-full rounded-2xl overflow-hidden border border-slate-200 shadow-inner h-[380px] sm:h-[420px] lg:h-[450px] xl:h-[480px]"
+        className="relative w-full rounded-2xl overflow-hidden border border-slate-200 shadow-inner h-95 sm:h-105 lg:h-112.5 xl:h-120"
         style={{ zIndex: 10 }}
       >
         {/* Floating Path Drawing Banner */}
         {isDrawingPathMode && (
           <div
             id="pathDrawingBanner"
-            className="absolute top-3 left-3 right-3 z-[1000] bg-slate-900/95 backdrop-blur-md text-white p-3.5 rounded-2xl shadow-2xl border border-emerald-500/40 flex flex-col sm:flex-row items-center justify-between gap-3 animate-fade-in"
+            className="absolute top-3 left-3 right-3 z-1000 bg-slate-900/95 backdrop-blur-md text-white p-3.5 rounded-2xl shadow-2xl border border-emerald-500/40 flex flex-col sm:flex-row items-center justify-between gap-3 animate-fade-in"
           >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-emerald-600/50">
@@ -884,7 +884,7 @@ export const CampusMapCard = forwardRef(function CampusMapCard(
         {isPickingMode && (
           <div
             id="mapPickingBanner"
-            className="absolute top-3 left-3 right-3 z-[1000] bg-slate-900/95 backdrop-blur-md text-white p-3.5 rounded-2xl shadow-2xl border border-white/20 flex flex-col sm:flex-row items-center justify-between gap-3 animate-fade-in"
+            className="absolute top-3 left-3 right-3 z-1000 bg-slate-900/95 backdrop-blur-md text-white p-3.5 rounded-2xl shadow-2xl border border-white/20 flex flex-col sm:flex-row items-center justify-between gap-3 animate-fade-in"
           >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-red-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-red-500/50">

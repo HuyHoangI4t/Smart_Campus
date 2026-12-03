@@ -231,6 +231,7 @@ export default function AllArticlesScreen() {
         type: item.type || "announcement",
         imageUrl: finalImgUrl,
         isFallback: item.isFallback ? "true" : "false",
+        returnTo: "/(main)/home/all_articles",
         attachments: item.attachments && item.attachments.length > 0 ? JSON.stringify(item.attachments) : "",
       },
     });

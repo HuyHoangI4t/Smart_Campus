@@ -418,7 +418,7 @@ export const SosMapCard = forwardRef(function SosMapCard(
 
       {/* Leaflet Map */}
       <div
-        className="relative w-full rounded-2xl overflow-hidden border border-red-200 shadow-inner h-[380px] sm:h-[420px] lg:h-[450px] xl:h-[480px]"
+        className="relative w-full rounded-2xl overflow-hidden border border-red-200 shadow-inner h-95 sm:h-105 lg:h-112.5 xl:h-120"
         style={{ zIndex: 10 }}
       >
         <div ref={mapContainerRef} id="sosCampusMap" className="w-full h-full" />

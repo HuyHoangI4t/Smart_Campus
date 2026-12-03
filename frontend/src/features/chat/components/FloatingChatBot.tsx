@@ -73,7 +73,7 @@ export function FloatingChatBot() {
   // Giới hạn vùng an toàn theo chiều dọc (tránh status bar và bottom nav)
   const minY = insets.top + 30;
   const maxY = screenHeight - insets.bottom - 105;
-  const initialY = Math.max(minY, Math.min(maxY, screenHeight - insets.bottom - 170));
+  const initialY = Math.max(minY, Math.min(maxY, screenHeight - insets.bottom - 154));
   const initialX = screenWidth - ORB_SIZE - EDGE_MARGIN;
 
   // Tọa độ vị trí của bóng (Dùng pan.getLayout() gán trực tiếp left & top trên Android)
@@ -391,7 +391,12 @@ export function FloatingChatBot() {
       )}
 
       {/* ─── THÂN QUẢ BÓNG CHAT CHÍNH (GẮN TRỰC TIẾP PANRESPONDER ĐỂ KÉO SIÊU MƯỢT) ─── */}
-      <View {...panResponder.panHandlers}>
+      <View
+        {...panResponder.panHandlers}
+        accessible={true}
+        accessibilityRole="button"
+        accessibilityLabel={isDocked ? 'Mở lại bóng chat TTN AI' : 'Mở trợ lý AI TTN Smart Bot'}
+      >
         {isDocked ? (
           /* ═══ TRẠNG THÁI ẨN / THU GỌN VÀO MÉP ═══ */
           <LinearGradient

@@ -125,7 +125,7 @@ export const ScheduleRoomDirectionModal = React.memo(function ScheduleRoomDirect
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            <View style={{ gap: 16 }}>
+            <View style={{ gap: 14 }}>
               {/* Card thông tin môn học & phòng */}
               <View
                 style={[
@@ -367,76 +367,84 @@ export const ScheduleRoomDirectionModal = React.memo(function ScheduleRoomDirect
                   </View>
                 ))}
               </View>
-
-              {/* ── NÚT HÀNH ĐỘNG ĐÁY SHEET ── */}
-              <View style={{ gap: 10, marginTop: 4 }}>
-                {isOnline ? (
-                  <>
-                    {onlineUrl ? (
-                      <TouchableOpacity
-                        onPress={handleOpenMeet}
-                        activeOpacity={0.8}
-                        style={[styles.mapPrimaryBtn, { backgroundColor: "#2563EB" }]}
-                      >
-                        <Feather name="external-link" size={16} color="#FFFFFF" />
-                        <Text style={styles.mapPrimaryBtnText}>Tham gia Google Meet ngay</Text>
-                      </TouchableOpacity>
-                    ) : null}
-
-                    {onlineCode ? (
-                      <TouchableOpacity
-                        onPress={handleCopyCode}
-                        activeOpacity={0.8}
-                        style={[
-                          styles.copyPrimaryBtn,
-                          {
-                            backgroundColor: copied
-                              ? "#10B981"
-                              : isDark
-                              ? "rgba(37, 99, 235, 0.2)"
-                              : "#EFF6FF",
-                            borderColor: copied ? "#10B981" : isDark ? "#2563EB" : "#93C5FD",
-                          },
-                        ]}
-                      >
-                        <Feather name={copied ? "check" : "copy"} size={16} color={copied ? "#FFFFFF" : "#2563EB"} />
-                        <Text style={[styles.copyPrimaryBtnText, { color: copied ? "#FFFFFF" : "#2563EB" }]}>
-                          {copied ? "Đã sao chép mã phòng" : `Sao chép mã phòng (${onlineCode})`}
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null}
-
-                    <TouchableOpacity
-                      onPress={onClose}
-                      activeOpacity={0.7}
-                      style={styles.closeModalBtn}
-                    >
-                      <Text style={[styles.closeModalBtnText, { color: colors.textSecondary }]}>Đóng lại</Text>
-                    </TouchableOpacity>
-                  </>
-                ) : (
-                  <>
-                    <TouchableOpacity
-                      onPress={onOpenCampusMap}
-                      activeOpacity={0.8}
-                      style={[styles.mapPrimaryBtn, { backgroundColor: colors.primary }]}
-                    >
-                      <Feather name="map" size={16} color="#FFFFFF" />
-                      <Text style={styles.mapPrimaryBtnText}>Xem trên Bản đồ trường</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      onPress={onClose}
-                      activeOpacity={0.7}
-                      style={styles.closeModalBtn}
-                    >
-                      <Text style={[styles.closeModalBtnText, { color: colors.textSecondary }]}>Đóng lại</Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-              </View>
             </View>
           </ScrollView>
+
+          {/* ── THANH HÀNH ĐỘNG CỐ ĐỊNH Ở ĐÁY SHEET (LUÔN HIỂN THỊ KHÔNG CẦN CUỘN) ── */}
+          <View
+            style={[
+              styles.stickyFooter,
+              {
+                borderTopColor: colors.cardBorder,
+                backgroundColor: colors.cardBg,
+              },
+            ]}
+          >
+            {isOnline ? (
+              <>
+                {onlineUrl ? (
+                  <TouchableOpacity
+                    onPress={handleOpenMeet}
+                    activeOpacity={0.8}
+                    style={[styles.mapPrimaryBtn, { backgroundColor: "#2563EB" }]}
+                  >
+                    <Feather name="external-link" size={16} color="#FFFFFF" />
+                    <Text style={styles.mapPrimaryBtnText}>Tham gia Google Meet ngay</Text>
+                  </TouchableOpacity>
+                ) : null}
+
+                {onlineCode ? (
+                  <TouchableOpacity
+                    onPress={handleCopyCode}
+                    activeOpacity={0.8}
+                    style={[
+                      styles.copyPrimaryBtn,
+                      {
+                        backgroundColor: copied
+                          ? "#10B981"
+                          : isDark
+                          ? "rgba(37, 99, 235, 0.2)"
+                          : "#EFF6FF",
+                        borderColor: copied ? "#10B981" : isDark ? "#2563EB" : "#93C5FD",
+                      },
+                    ]}
+                  >
+                    <Feather name={copied ? "check" : "copy"} size={16} color={copied ? "#FFFFFF" : "#2563EB"} />
+                    <Text style={[styles.copyPrimaryBtnText, { color: copied ? "#FFFFFF" : "#2563EB" }]}>
+                      {copied ? "Đã sao chép mã phòng" : `Sao chép mã phòng (${onlineCode})`}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+
+                <TouchableOpacity
+                  onPress={onClose}
+                  activeOpacity={0.7}
+                  style={styles.closeModalBtn}
+                >
+                  <Text style={[styles.closeModalBtnText, { color: colors.textSecondary }]}>Đóng lại</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity
+                  onPress={onOpenCampusMap}
+                  activeOpacity={0.8}
+                  style={[styles.mapPrimaryBtn, { backgroundColor: colors.primary }]}
+                >
+                  <Feather name="map" size={16} color="#FFFFFF" />
+                  <Text style={styles.mapPrimaryBtnText}>Xem trên Bản đồ trường</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={onClose}
+                  activeOpacity={0.7}
+                  style={styles.closeModalBtn}
+                >
+                  <Text style={[styles.closeModalBtnText, { color: colors.textSecondary }]}>Đóng lại</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
         </View>
       </View>
     </Modal>
@@ -457,8 +465,15 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingTop: 16,
-    paddingBottom: 28,
-    maxHeight: "88%",
+    maxHeight: "90%",
+    overflow: "hidden",
+  },
+  stickyFooter: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 20,
+    borderTopWidth: 1,
+    gap: 10,
   },
   headerRow: {
     flexDirection: "row",

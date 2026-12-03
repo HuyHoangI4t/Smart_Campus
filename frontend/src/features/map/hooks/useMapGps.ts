@@ -5,6 +5,7 @@ import { useFocusEffect } from "expo-router";
 import { calculateDistanceKm } from "../utils";
 import { TNU_CAMPUS_CENTER, TNU_SAMPLE_TEST_LOCATIONS } from "../constants";
 import { isGuestUser } from "../../../services/permissionService";
+import { safeRemoveLocationSubscription } from "../../../utils/safeLocation";
 
 export interface UserCoords {
   latitude: number;
@@ -43,7 +44,7 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
   // Dọn dẹp an toàn watcher vị trí
   const stopPositionWatch = useCallback(() => {
     if (positionSubscriptionRef.current) {
-      positionSubscriptionRef.current.remove();
+      safeRemoveLocationSubscription(positionSubscriptionRef.current);
       positionSubscriptionRef.current = null;
     }
     if (isMountedRef.current) {
@@ -61,7 +62,7 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
 
   const stopHeadingTracking = useCallback(() => {
     if (headingSubscriptionRef.current) {
-      headingSubscriptionRef.current.remove();
+      safeRemoveLocationSubscription(headingSubscriptionRef.current);
       headingSubscriptionRef.current = null;
     }
     stopCompassTracking();
@@ -113,7 +114,7 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
 
       // Nếu người dùng đã chuyển tab hoặc unmount trong lúc await, hủy ngay lập tức
       if (!isTabFocusedRef.current || !isMountedRef.current) {
-        sub.remove();
+        safeRemoveLocationSubscription(sub);
         return;
       }
 
@@ -263,6 +264,7 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
 
   // Theo dõi La bàn / Hướng nhìn (watchHeadingAsync)
   const startHeadingTracking = useCallback(async () => {
+    if (Platform.OS === "web") return;
     if (!isTabFocusedRef.current || !isMountedRef.current) return;
     try {
       if (await isGuestUser()) return;
@@ -301,7 +303,7 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
 
       // Nếu người dùng đã chuyển tab hoặc unmount trong lúc await, hủy ngay lập tức
       if (!isTabFocusedRef.current || !isMountedRef.current) {
-        sub.remove();
+        safeRemoveLocationSubscription(sub);
         return;
       }
 

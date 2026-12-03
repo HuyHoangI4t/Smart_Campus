@@ -6,6 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../context/ThemeContext';
+import { blurActiveElementOnWeb } from '../utils/webFocus';
 
 
 export interface StandaloneNavProps {
@@ -275,6 +276,7 @@ export function CustomBottomNav(props: CustomBottomNavProps) {
       });
 
       if (!isSelected && !event.defaultPrevented) {
+        blurActiveElementOnWeb();
         props.navigation.navigate(targetItem.route);
       }
     } else {

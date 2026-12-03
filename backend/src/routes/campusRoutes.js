@@ -20,6 +20,7 @@ const { verifyToken, requireRole } = require('../middlewares/authMiddleware');
  *       200:
  *         description: Gửi phản hồi thành công
  */
+router.get('/feedback', campusController.getMyFeedback);
 router.post('/feedback', campusController.submitFeedback);
 
 /**

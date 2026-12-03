@@ -101,7 +101,7 @@ export default function ProfileScreen() {
           email: localUser.email || "",
           so_dien_thoai: localUser.so_dien_thoai || localUser.phone || "",
           lop: localUser.lop || "K23",
-          khoa: localUser.khoa || "Công nghệ Thông tin",
+          khoa: (localUser.khoa || "Công nghệ Thông tin").replace(/\s*&\s*/g, " & "),
           avatar: localUser.avatar || "https://cdn-icons-png.flaticon.com/512/3135/3135715.png",
         });
       }
@@ -127,7 +127,7 @@ export default function ProfileScreen() {
             email: remote.email || localUser.email || "",
             so_dien_thoai: remote.so_dien_thoai || remote.phone || localUser.so_dien_thoai || "",
             lop: remote.lop || localUser.lop || "K23",
-            khoa: remote.khoa || localUser.khoa || "Công nghệ Thông tin",
+            khoa: (remote.khoa || localUser.khoa || "Công nghệ Thông tin").replace(/\s*&\s*/g, " & "),
             avatar: remote.avatar || localUser.avatar || "https://cdn-icons-png.flaticon.com/512/3135/3135715.png",
           };
           setProfile(merged);
@@ -426,14 +426,14 @@ export default function ProfileScreen() {
         subtitle={isGuest ? "Chế độ trải nghiệm khách" : "Thông tin cá nhân & Tài khoản"}
         rightElement={
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-            <TouchableOpacity onPress={() => router.push("/(main)/profile/settings")}>
+            <TouchableOpacity
+              onPress={() => router.push("/(main)/profile/settings")}
+              accessibilityRole="button"
+              accessibilityLabel="Mở cài đặt ứng dụng"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <Feather name="settings" size={19} color="#FFFFFF" />
             </TouchableOpacity>
-            {/* {!isGuest && (
-              <TouchableOpacity onPress={openEditModal}>
-                <Feather name="edit-2" size={18} color="#FFFFFF" />
-              </TouchableOpacity>
-            )} */}
           </View>
         }
       />
@@ -902,17 +902,20 @@ export default function ProfileScreen() {
               <TextInput
                 value={editForm.ho_ten}
                 onChangeText={(t) => setEditForm((f) => ({ ...f, ho_ten: t }))}
-                style={{
-                  height: 44,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: colors.cardBorder,
-                  paddingHorizontal: 12,
-                  fontSize: 14,
-                  marginBottom: 12,
-                  color: colors.text,
-                  backgroundColor: isDark ? "#0F172A" : colors.cardBg,
-                }}
+                style={[
+                  {
+                    height: 44,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: colors.cardBorder,
+                    paddingHorizontal: 12,
+                    fontSize: 14,
+                    marginBottom: 12,
+                    color: colors.text,
+                    backgroundColor: isDark ? "#0F172A" : colors.cardBg,
+                  },
+                  Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null,
+                ]}
               />
 
               <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textSecondary, marginBottom: 4 }}>Email</Text>
@@ -920,17 +923,20 @@ export default function ProfileScreen() {
                 value={editForm.email}
                 onChangeText={(t) => setEditForm((f) => ({ ...f, email: t }))}
                 keyboardType="email-address"
-                style={{
-                  height: 44,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: colors.cardBorder,
-                  paddingHorizontal: 12,
-                  fontSize: 14,
-                  marginBottom: 12,
-                  color: colors.text,
-                  backgroundColor: isDark ? "#0F172A" : colors.cardBg,
-                }}
+                style={[
+                  {
+                    height: 44,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: colors.cardBorder,
+                    paddingHorizontal: 12,
+                    fontSize: 14,
+                    marginBottom: 12,
+                    color: colors.text,
+                    backgroundColor: isDark ? "#0F172A" : colors.cardBg,
+                  },
+                  Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null,
+                ]}
               />
 
               <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textSecondary, marginBottom: 4 }}>Số điện thoại</Text>
@@ -940,17 +946,20 @@ export default function ProfileScreen() {
                 placeholder="Nhập số điện thoại (ví dụ: 0912345678)"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="phone-pad"
-                style={{
-                  height: 44,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: colors.cardBorder,
-                  paddingHorizontal: 12,
-                  fontSize: 14,
-                  marginBottom: 12,
-                  color: colors.text,
-                  backgroundColor: isDark ? "#0F172A" : colors.cardBg,
-                }}
+                style={[
+                  {
+                    height: 44,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: colors.cardBorder,
+                    paddingHorizontal: 12,
+                    fontSize: 14,
+                    marginBottom: 12,
+                    color: colors.text,
+                    backgroundColor: isDark ? "#0F172A" : colors.cardBg,
+                  },
+                  Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null,
+                ]}
               />
 
               <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textSecondary, marginBottom: 4 }}>Lớp sinh hoạt</Text>
@@ -959,17 +968,20 @@ export default function ProfileScreen() {
                 onChangeText={(t) => setEditForm((f) => ({ ...f, lop: t }))}
                 placeholder="Ví dụ: Kỹ thuật phần mềm K23"
                 placeholderTextColor={colors.textMuted}
-                style={{
-                  height: 44,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: colors.cardBorder,
-                  paddingHorizontal: 12,
-                  fontSize: 14,
-                  marginBottom: 12,
-                  color: colors.text,
-                  backgroundColor: isDark ? "#0F172A" : colors.cardBg,
-                }}
+                style={[
+                  {
+                    height: 44,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: colors.cardBorder,
+                    paddingHorizontal: 12,
+                    fontSize: 14,
+                    marginBottom: 12,
+                    color: colors.text,
+                    backgroundColor: isDark ? "#0F172A" : colors.cardBg,
+                  },
+                  Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null,
+                ]}
               />
 
               <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textSecondary, marginBottom: 4 }}>Khoa</Text>

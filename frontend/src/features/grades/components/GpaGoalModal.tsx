@@ -7,6 +7,7 @@ import {
   Pressable,
   ScrollView,
   TextInput,
+  Platform,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -350,7 +351,11 @@ export const GpaGoalModal: React.FC<GpaGoalModalProps> = React.memo(function Gpa
                     maxLength={3}
                     placeholder="130"
                     placeholderTextColor={colors.textMuted}
-                    style={[styles.creditInput, { color: colors.primary }]}
+                    style={[
+                      styles.creditInput,
+                      { color: isDark ? colors.accentLight : colors.primary },
+                      Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null,
+                    ]}
                     selectTextOnFocus
                     accessibilityLabel="Nhập tổng số tín chỉ khóa học"
                   />

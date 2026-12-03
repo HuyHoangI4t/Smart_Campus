@@ -10,6 +10,7 @@ import { mainStyles as s } from "../../../src/constants/globalStyles";
 import { NavHeader } from "../../../src/components/NavHeader";
 import { apiSubmitSos, apiGetSosConfig } from "../../../src/services/api";
 import { initSocket, onSosStatusChanged, DEVICE_CLIENT_ID, markSosAsSelfSent } from "../../../src/services/socketService";
+import { safeRemoveLocationSubscription } from "../../../src/utils/safeLocation";
 
 const DEFAULT_HOTLINES = [
   { label: "Bảo vệ & An ninh cơ sở", phone: "0329106783", icon: "shield" as const },
@@ -77,7 +78,7 @@ export default function SosScreen() {
     return () => {
       unsub();
       if (locationSubRef.current) {
-        locationSubRef.current.remove();
+        safeRemoveLocationSubscription(locationSubRef.current);
         locationSubRef.current = null;
       }
     };
@@ -129,7 +130,7 @@ export default function SosScreen() {
           );
 
           if (isCancelled) {
-            sub.remove();
+            safeRemoveLocationSubscription(sub);
             return;
           }
 
@@ -154,10 +155,12 @@ export default function SosScreen() {
       // KHI RỜI KHỎI TRANG SOS: TỰ ĐỘNG TẮT GPS VÀ DỌN DẸP SUBSCRIPTION
       return () => {
         isCancelled = true;
-        sub.remove();
+        try {
+          sub.remove();
+        } catch {}
         setIsLocating(false);
         if (locationSubRef.current) {
-          locationSubRef.current.remove();
+          safeRemoveLocationSubscription(locationSubRef.current);
           locationSubRef.current = null;
         }
       };

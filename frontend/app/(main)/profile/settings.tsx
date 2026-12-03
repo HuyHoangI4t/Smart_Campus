@@ -9,9 +9,10 @@ import {
   Modal,
   Platform,
   ActivityIndicator,
+  BackHandler,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { NavHeader } from '../../../src/components/NavHeader';
 import { useTheme, ACCENT_PRESETS, AccentColor } from '../../../src/context/ThemeContext';
 import { triggerTestNotification } from '../../../src/services/notificationService';
@@ -137,13 +138,32 @@ export default function SettingsScreen() {
     );
   };
 
+  const handleBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(main)/profile');
+    }
+  }, [router]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        handleBack();
+        return true;
+      };
+      const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => sub.remove();
+    }, [handleBack])
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <NavHeader
         title="Cài đặt ứng dụng"
         subtitle="Giao diện, thông báo & hệ thống"
         showBack={true}
-        onBack={() => router.back()}
+        onBack={handleBack}
         bg={colors.primary}
       />
 
@@ -210,7 +230,7 @@ export default function SettingsScreen() {
                   style={{
                     fontSize: 13,
                     fontWeight: '800',
-                    color: themeMode === 'light' ? colors.primary : colors.text,
+                    color: themeMode === 'light' ? (isDark ? colors.accentLight : colors.primary) : colors.text,
                   }}
                 >
                   Sáng
@@ -320,7 +340,7 @@ export default function SettingsScreen() {
                   style={{
                     fontSize: 13,
                     fontWeight: '800',
-                    color: themeMode === 'system' ? colors.primary : colors.text,
+                    color: themeMode === 'system' ? (isDark ? colors.accentLight : colors.primary) : colors.text,
                   }}
                 >
                   Hệ thống
@@ -355,6 +375,7 @@ export default function SettingsScreen() {
               {(Object.keys(ACCENT_PRESETS) as AccentColor[]).map((key) => {
                 const preset = ACCENT_PRESETS[key];
                 const isSelected = accentColor === key;
+                const activeTone = isDark ? preset.accentLight : preset.primary;
                 return (
                   <TouchableOpacity
                     key={key}
@@ -368,7 +389,7 @@ export default function SettingsScreen() {
                       paddingHorizontal: 12,
                       borderRadius: 14,
                       borderWidth: 1.5,
-                      borderColor: isSelected ? preset.primary : colors.cardBorder,
+                      borderColor: isSelected ? activeTone : colors.cardBorder,
                       backgroundColor: isSelected ? (isDark ? '#334155' : '#F1F5F9') : 'transparent',
                     }}
                   >
@@ -386,7 +407,7 @@ export default function SettingsScreen() {
                       style={{
                         fontSize: 12,
                         fontWeight: isSelected ? '800' : '600',
-                        color: isSelected ? preset.primary : colors.text,
+                        color: isSelected ? activeTone : colors.text,
                       }}
                     >
                       {preset.label}

@@ -24,6 +24,7 @@ import AdminAPI from '../../services/api';
 import { subscribeSocketEvent } from '../../services/socketService';
 import { useToast } from '../../context/ToastContext';
 import { formatDateTime } from '../../utils/formatters';
+import { StarRatingBadge } from '../../components/StarRatingBadge';
 
 export function DashboardPage({
   isActive,
@@ -966,13 +967,14 @@ export function DashboardPage({
                     className="p-3.5 hover:bg-slate-50 transition flex items-start justify-between gap-3"
                   >
                     <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center flex-wrap gap-2">
                         <span className="font-bold text-xs text-slate-800 truncate">
                           {item.title || 'Góp ý'}
                         </span>
                         <span className="badge badge-student text-[10px] py-0.5 px-2">
                           {item.mssv || 'N/A'}
                         </span>
+                        <StarRatingBadge rating={item.rating} compact />
                       </div>
                       <p className="text-xs text-slate-500 line-clamp-1">{item.content || ''}</p>
                     </div>

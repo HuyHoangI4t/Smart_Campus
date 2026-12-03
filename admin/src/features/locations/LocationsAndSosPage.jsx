@@ -725,17 +725,17 @@ export function LocationsAndSosPage({
               </div>
             </div>
 
-            <div className="overflow-x-auto overflow-y-auto custom-scroll max-h-[480px]">
+            <div className="overflow-x-auto overflow-y-auto custom-scroll max-h-120">
               <table className="w-full text-left admin-table text-xs">
                 <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10">
                   <tr>
                     <th className="w-12 text-center">STT</th>
-                    <th className="min-w-[180px]">Sinh Viên Gặp Nạn</th>
-                    <th className="min-w-[130px]">Trạng Thái</th>
-                    <th className="min-w-[150px]">Số Điện Thoại Khẩn</th>
-                    <th className="min-w-[220px]">Vị Trí &amp; Tọa Độ GPS</th>
-                    <th className="min-w-[140px]">Thời Điểm</th>
-                    <th className="min-w-[140px] text-right">Thao Tác</th>
+                    <th className="min-w-45">Sinh Viên Gặp Nạn</th>
+                    <th className="min-w-32.5">Trạng Thái</th>
+                    <th className="min-w-37.5">Số Điện Thoại Khẩn</th>
+                    <th className="min-w-55">Vị Trí &amp; Tọa Độ GPS</th>
+                    <th className="min-w-35">Thời Điểm</th>
+                    <th className="min-w-35 text-right">Thao Tác</th>
                   </tr>
                 </thead>
                 <tbody id="sosTableBody">
@@ -952,16 +952,16 @@ export function LocationsAndSosPage({
               </div>
             </div>
 
-            <div className="overflow-x-auto overflow-y-auto custom-scroll max-h-[480px]">
+            <div className="overflow-x-auto overflow-y-auto custom-scroll max-h-120">
               <table className="w-full text-left admin-table text-xs">
                 <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10">
                   <tr>
                     <th className="w-14">ID</th>
-                    <th className="min-w-[200px]">Tên Địa Điểm &amp; Mô Tả</th>
-                    <th className="min-w-[150px]">Tòa Nhà / Vị Trí</th>
-                    <th className="min-w-[130px]">Phân Loại</th>
-                    <th className="min-w-[150px]">Tọa Độ GPS</th>
-                    <th className="min-w-[130px] text-right">Thao Tác</th>
+                    <th className="min-w-50">Tên Địa Điểm &amp; Mô Tả</th>
+                    <th className="min-w-37.5">Tòa Nhà / Vị Trí</th>
+                    <th className="min-w-32.5">Phân Loại</th>
+                    <th className="min-w-37.5">Tọa Độ GPS</th>
+                    <th className="min-w-32.5 text-right">Thao Tác</th>
                   </tr>
                 </thead>
                 <tbody id="locationsTableBody">

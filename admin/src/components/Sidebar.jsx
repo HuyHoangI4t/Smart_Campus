@@ -49,7 +49,7 @@ export function Sidebar({
         {/* Brand Logo Header */}
         <div className="p-5 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-tr from-brand-700 to-blue-500 rounded-2xl flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0">
+            <div className="w-10 h-10 bg-linear-to-tr from-brand-700 to-blue-500 rounded-2xl flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0">
               <Shield className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -227,7 +227,7 @@ export function Sidebar({
         </div>
 
         {/* Sidebar Bottom System Status Card */}
-        <div className="p-4 m-3 bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl">
+        <div className="p-4 m-3 bg-linear-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl">
           <div className="flex items-center gap-2 mb-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
             <span className="text-[11px] font-bold text-slate-800">Máy Chủ Đang Trực Tuyến</span>

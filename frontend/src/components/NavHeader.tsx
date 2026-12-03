@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { getHeaderTopPadding } from '../utils/safeArea';
+import { blurActiveElementOnWeb } from '../utils/webFocus';
 
 export interface NavHeaderProps {
   title: string;
@@ -46,6 +47,7 @@ export function NavHeader({
   const { colors, isDark } = useTheme();
 
   const handleBack = () => {
+    blurActiveElementOnWeb();
     if (onBack) {
       onBack();
     } else {
@@ -182,6 +184,8 @@ export function NavHeader({
                     },
                   ]}
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
                 >
                   {subtitle}
                 </Text>
