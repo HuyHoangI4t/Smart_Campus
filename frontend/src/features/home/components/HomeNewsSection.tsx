@@ -21,7 +21,7 @@ export function NewsCardImage({ imageUrl, index }: { imageUrl?: string; index: n
       style={[styles.newsImage, { backgroundColor: isDark ? "#1E293B" : AppColors.muted }]}
       resizeMode="cover"
       onError={() => {
-        const fallback = CAMPUS_FALLBACK_IMAGES[index % CAMPUS_FALLBACK_IMAGES.length];
+        const fallback = getNewsImageUrl(null, index);
         if (currentUri !== fallback) {
           setCurrentUri(fallback);
         }

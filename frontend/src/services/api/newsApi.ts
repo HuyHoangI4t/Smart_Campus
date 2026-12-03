@@ -10,22 +10,29 @@ import {
 } from './client';
 
 export const CAMPUS_FALLBACK_IMAGES = [
-  'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1531482615713-2afd69097998?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=80',
+  'https://www.ttn.edu.vn/images/slideshow2/B02.jpg',
+  'https://www.ttn.edu.vn/images/slideshow2/B05.jpg',
+  'https://www.ttn.edu.vn/images/slideshow2/B12.jpg',
+  'https://www.ttn.edu.vn/images/slideshow2/B14.jpg',
+  'https://www.ttn.edu.vn/images/slideshow2/B11.jpg',
 ];
 
 export function getNewsImageUrl(imageUrl?: string | null, fallbackIndex = 0): string {
   if (!imageUrl || typeof imageUrl !== 'string' || imageUrl.trim() === '') {
-    return CAMPUS_FALLBACK_IMAGES[Math.abs(fallbackIndex) % CAMPUS_FALLBACK_IMAGES.length];
+    const ttnFallback = CAMPUS_FALLBACK_IMAGES[Math.abs(fallbackIndex) % CAMPUS_FALLBACK_IMAGES.length];
+    return `${API_BASE_URL}/news/image-proxy?url=${encodeURIComponent(ttnFallback)}`;
   }
 
   const trimmed = imageUrl.trim();
 
-  // Nếu đã là link proxy rồi hoặc ảnh unsplash thì giữ nguyên, không bọc proxy thêm lần nữa
-  if (trimmed.includes('/image-proxy') || trimmed.includes('unsplash.com')) {
+  // Tự động thay thế ảnh stock nước ngoài Unsplash cũ bằng ảnh khuôn viên thực tế trường ĐH Tây Nguyên
+  if (trimmed.includes('unsplash.com')) {
+    const ttnFallback = CAMPUS_FALLBACK_IMAGES[Math.abs(fallbackIndex) % CAMPUS_FALLBACK_IMAGES.length];
+    return `${API_BASE_URL}/news/image-proxy?url=${encodeURIComponent(ttnFallback)}`;
+  }
+
+  // Nếu đã là link proxy rồi thì giữ nguyên
+  if (trimmed.includes('/image-proxy')) {
     return trimmed;
   }
 

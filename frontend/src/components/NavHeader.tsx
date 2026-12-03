@@ -220,11 +220,7 @@ export function NavHeader({
 
   return (
     <>
-      <StatusBar
-        barStyle={blur && !isDark ? 'dark-content' : 'light-content'}
-        backgroundColor="transparent"
-        translucent={Platform.OS === 'android'}
-      />
+      <StatusBar hidden={true} />
 
       {blur ? (
         <View

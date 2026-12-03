@@ -310,7 +310,7 @@ export default function HomeDetailScreen() {
 
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.primary} translucent={Platform.OS === "android"} />
+        <StatusBar hidden={true} />
 
         {/* ─── HEADER NAVY BLUE ─── */}
         <View
@@ -387,18 +387,14 @@ export default function HomeDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <StatusBar
-        barStyle={hasImage || isDark ? "light-content" : "dark-content"}
-        backgroundColor="transparent"
-        translucent
-      />
+      <StatusBar hidden={true} />
 
       {/* ─── NẾU CÓ ẢNH BÌA HERO (BÀI VIẾT TIN TỨC) ───────────────────── */}
       {hasImage ? (
         <View style={{ width: "100%", height: 280, position: "relative" }}>
           <Image
             source={{
-              uri: heroImageUri || CAMPUS_FALLBACK_IMAGES[0],
+              uri: heroImageUri || getNewsImageUrl(null, 0),
               headers: {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
               },
@@ -409,7 +405,7 @@ export default function HomeDetailScreen() {
               if (articleImages.length > 1 && heroImageUri !== getNewsImageUrl(articleImages[1])) {
                 setHeroImageUri(getNewsImageUrl(articleImages[1]));
               } else {
-                setHeroImageUri(CAMPUS_FALLBACK_IMAGES[0]);
+                setHeroImageUri(getNewsImageUrl(null, 0));
               }
             }}
           />

@@ -3,7 +3,7 @@ const dotenv = require('dotenv');
 
 dotenv.config();
 
-const pool = mysql.createPool({
+const poolConfig = {
   host: process.env.DB_HOST || '127.0.0.1',
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
@@ -18,14 +18,27 @@ const pool = mysql.createPool({
   queueLimit: 0,
   enableKeepAlive: true,
   keepAliveInitialDelay: 10000,
-  ssl: {
-    rejectUnauthorized: false
-  }
-});
+};
+
+// Chỉ kích hoạt cấu hình SSL khi có yêu cầu thực tế từ môi trường (tránh tắt rejectUnauthorized mù quáng)
+if (process.env.DB_SSL === 'true') {
+  poolConfig.ssl = {
+    rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false'
+  };
+}
+
+const pool = mysql.createPool(poolConfig);
 
 // Kiểm tra kết nối & tự động tạo Database nếu chưa tồn tại
 async function testConnection() {
-  const dbName = process.env.DB_NAME || 'smartcampus';
+  const dbName = (process.env.DB_NAME || 'smartcampus').trim();
+
+  // Validate tên database chỉ gồm ký tự chữ, số và dấu gạch dưới để ngăn SQL Injection
+  if (!/^[a-zA-Z0-9_]+$/.test(dbName)) {
+    console.error('❌ Tên DB_NAME chứa ký tự không hợp lệ:', dbName);
+    return;
+  }
+
   try {
     // Tự động tạo Database nếu MySQL hoàn toàn mới tinh
     const rootConn = await mysql.createConnection({

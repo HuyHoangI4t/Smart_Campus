@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react';
-import { LogBox } from 'react-native';
+import { LogBox, Platform, StatusBar as RNStatusBar } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import * as NavigationBar from 'expo-navigation-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import { initNotifications, addNotificationResponseListener, handleIncomingSosAlert } from '../src/services/notificationService';
@@ -15,10 +17,16 @@ LogBox.ignoreLogs([
 ]);
 
 function RootStack() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const router = useRouter();
 
   useEffect(() => {
+    // 0. Cấu hình Toàn màn hình (Full Screen): Ẩn hoàn toàn thanh trạng thái & thanh điều hướng hệ thống
+    if (Platform.OS === 'android') {
+      RNStatusBar.setHidden(true, 'none');
+      NavigationBar.setVisibilityAsync('hidden').catch(() => {});
+    }
+
     // 1. Khởi tạo Notification channels & xin quyền thông báo
     initNotifications().catch((err) => console.warn('Lỗi init notifications:', err));
 
@@ -73,17 +81,20 @@ function RootStack() {
   }, [router]);
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        animation: 'none',
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    >
-      <Stack.Screen name="index" />
-      <Stack.Screen name="(auth)" />
-      <Stack.Screen name="(main)" />
-    </Stack>
+    <>
+      <StatusBar hidden={true} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: 'none',
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
+        <Stack.Screen name="index" />
+        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(main)" />
+      </Stack>
+    </>
   );
 }
 

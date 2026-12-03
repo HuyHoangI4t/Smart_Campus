@@ -53,20 +53,25 @@ const verifyToken = async (req, res, next) => {
         });
       }
 
-      // Xác thực chữ ký số HMAC nếu token được ký
-      if (signature) {
-        const expectedSig = crypto
-          .createHmac('sha256', JWT_SECRET)
-          .update(`${identifier}:${user.role || 'sinh_vien'}:${timestamp}`)
-          .digest('hex')
-          .slice(0, 16);
+      // Xác thực chữ ký số HMAC — BẮT BUỘC có signature
+      if (!signature) {
+        return res.status(401).json({
+          success: false,
+          message: 'Token thiếu chữ ký xác thực. Vui lòng đăng nhập lại.'
+        });
+      }
 
-        if (signature !== expectedSig) {
-          return res.status(401).json({
-            success: false,
-            message: 'Chữ ký token không hợp lệ hoặc đã bị thay đổi.'
-          });
-        }
+      const expectedSig = crypto
+        .createHmac('sha256', JWT_SECRET)
+        .update(`${identifier}:${user.role || 'sinh_vien'}:${timestamp}`)
+        .digest('hex')
+        .slice(0, 16);
+
+      if (signature !== expectedSig) {
+        return res.status(401).json({
+          success: false,
+          message: 'Chữ ký token không hợp lệ hoặc đã bị thay đổi.'
+        });
       }
 
       req.user = user;

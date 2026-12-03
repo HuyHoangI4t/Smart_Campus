@@ -76,9 +76,11 @@ export default function MainLayout() {
   return (
     <View style={styles.container}>
       <Tabs
+        detachInactiveScreens={false}
         screenOptions={{
           headerShown: false,
           lazy: true,
+          freezeOnBlur: false,
           tabBarStyle: {
             position: 'absolute',
             backgroundColor: 'transparent',

@@ -19,6 +19,16 @@ function generateAuthToken(mssv, role = 'sinh_vien') {
 // In-memory rate limiting cho việc thử mã OTP (Tối đa 5 lần thử sai / 15 phút)
 const otpAttemptTracker = new Map();
 
+// Tự động dọn dẹp entries hết hạn mỗi 15 phút tránh memory leak
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, record] of otpAttemptTracker) {
+    if (now - record.firstAttempt > 15 * 60 * 1000) {
+      otpAttemptTracker.delete(key);
+    }
+  }
+}, 15 * 60 * 1000);
+
 function checkOtpAttemptLimit(key) {
   const now = Date.now();
   const record = otpAttemptTracker.get(key);

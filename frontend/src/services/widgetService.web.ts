@@ -9,10 +9,10 @@ export async function saveGradesForWidget(
 ) {
   try {
     const payload = {
-      gpa4: gpaSummary?.gpa4 || "3.52",
-      gpa10: gpaSummary?.gpa10 || "8.20",
-      totalCredits: gpaSummary?.totalCredits || 72,
-      rank: gpaSummary?.rank || "Giỏi",
+      gpa4: gpaSummary?.gpa4 !== undefined && gpaSummary?.gpa4 !== null ? String(gpaSummary.gpa4) : "--",
+      gpa10: gpaSummary?.gpa10 !== undefined && gpaSummary?.gpa10 !== null ? String(gpaSummary.gpa10) : "--",
+      totalCredits: gpaSummary?.totalCredits !== undefined && gpaSummary?.totalCredits !== null ? Number(gpaSummary.totalCredits) : 0,
+      rank: gpaSummary?.rank || "Chưa có",
       rankColor: gpaSummary?.rankColor || "#10B981",
       studentName: studentInfo?.name || "Sinh viên",
       mssv: studentInfo?.mssv || "",

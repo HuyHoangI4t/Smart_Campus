@@ -33,11 +33,16 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // Khởi tạo HTTP Server & Socket.IO Realtime Engine
+const allowedCorsOrigins = process.env.CORS_ORIGIN 
+  ? process.env.CORS_ORIGIN.split(',').map(s => s.trim()) 
+  : '*';
+
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: '*',
-    methods: ['GET', 'POST', 'PUT', 'DELETE']
+    origin: allowedCorsOrigins,
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    credentials: true
   }
 });
 
@@ -202,7 +207,7 @@ app.post('/api/cron/sync', async (req, res) => {
   }
 });
 
-// Mount Routes (supporting modular paths and legacy /api paths)
+// Mount Routes (chỉ dùng modular paths, loại bỏ duplicate /api mounts gây side effect)
 app.use('/api/auth', authRoutes);
 app.use('/api/student', studentRoutes);
 app.use('/api/campus', campusRoutes);
@@ -210,10 +215,6 @@ app.use('/api/general', generalRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/news', newsRoutes);
 app.use('/api/chat', chatRoutes);
-
-app.use('/api', generalRoutes);
-app.use('/api', studentRoutes);
-app.use('/api', campusRoutes);
 
 const getLocalIPv4 = () => {
   const interfaces = os.networkInterfaces();
@@ -282,7 +283,7 @@ const INTERVAL_TIME = 10 * 60 * 1000; // 10 phút gửi 1 lần (tính bằng mi
 setInterval(async () => {
   try {
     // Thực hiện một câu lệnh truy vấn cực kỳ nhẹ nhàng (không tốn tài nguyên)
-    await sequelize.query('SELECT 1;'); // Hoặc câu lệnh query phù hợp với thư viện kết nối DB của bạn (như mysql2/pg)
+    await db.query('SELECT 1');
     console.log('🔄 [Keep-Alive] Đã gửi tín hiệu ping giữ kết nối database thành công.');
   } catch (error) {
     console.error('⚠️ [Keep-Alive] Lỗi khi ping database:', error.message);

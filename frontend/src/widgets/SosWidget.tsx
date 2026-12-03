@@ -10,14 +10,16 @@ export function SosWidget() {
         width: "match_parent",
         justifyContent: "space-between",
         alignItems: "center",
-        backgroundColor: "#7F1D1D",
+        backgroundColor: "#350707",
         borderRadius: 22,
-        padding: 12,
+        padding: 10,
+        borderWidth: 1.5,
+        borderColor: "#991B1B",
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: "myfirstapp://(main)/sos" }}
     >
-      {/* HEADER: Tiêu đề nhỏ */}
+      {/* ─── 1. HEADER: CẢNH BÁO KHẨN CẤP ─── */}
       <FlexWidget
         style={{
           width: "match_parent",
@@ -28,25 +30,25 @@ export function SosWidget() {
       >
         <FlexWidget
           style={{
-            width: 7,
-            height: 7,
-            borderRadius: 3.5,
+            width: 6,
+            height: 6,
+            borderRadius: 3,
             backgroundColor: "#EF4444",
-            marginRight: 5,
+            marginRight: 4,
           }}
         />
         <TextWidget
-          text="KHẨN CẤP 24/7"
+          text="CỨU HỘ TTN 24/7"
           style={{
             color: "#FCA5A5",
-            fontSize: 9,
+            fontSize: 8.5,
             fontWeight: "bold",
             letterSpacing: 0.5,
           }}
         />
       </FlexWidget>
 
-      {/* ICON / NÚT BẤM TO */}
+      {/* ─── 2. BODY: NÚT TRÒN SOS NỔI BẬT ─── */}
       <FlexWidget
         style={{
           width: 58,
@@ -55,35 +57,39 @@ export function SosWidget() {
           backgroundColor: "#DC2626",
           justifyContent: "center",
           alignItems: "center",
-          marginVertical: 4,
+          borderWidth: 2.5,
+          borderColor: "#EF4444",
+          marginVertical: 2,
         }}
       >
         <TextWidget
           text="SOS"
           style={{
             color: "#FFFFFF",
-            fontSize: 18,
-            fontWeight: "900",
-            letterSpacing: 1,
+            fontSize: 20,
+            fontWeight: "bold",
+            letterSpacing: 1.5,
           }}
         />
       </FlexWidget>
 
-      {/* FOOTER: Hướng dẫn bấm */}
+      {/* ─── 3. FOOTER: HƯỚNG DẪN BẤM ─── */}
       <FlexWidget
         style={{
           width: "match_parent",
-          backgroundColor: "#991B1B",
-          borderRadius: 10,
-          paddingVertical: 4,
+          backgroundColor: "#7F1D1D",
+          borderRadius: 8,
+          paddingVertical: 3.5,
           alignItems: "center",
+          borderWidth: 0.5,
+          borderColor: "#B91C1C",
         }}
       >
         <TextWidget
-          text="Chạm gọi Cứu Hộ"
+          text="Chạm gọi Cứu hộ"
           style={{
             color: "#FFFFFF",
-            fontSize: 10,
+            fontSize: 9.5,
             fontWeight: "bold",
           }}
         />
@@ -91,4 +97,3 @@ export function SosWidget() {
     </FlexWidget>
   );
 }
-

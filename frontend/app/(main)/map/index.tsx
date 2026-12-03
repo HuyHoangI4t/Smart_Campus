@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from "react";
-import { View, Platform, Linking, Keyboard } from "react-native";
+import { View, Platform, Linking, Keyboard, InteractionManager } from "react-native";
 import { WebView } from "react-native-webview";
 //import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useFocusEffect } from "expo-router";
@@ -198,18 +198,16 @@ export default function MapScreen() {
   const userLocationRef = useRef(userLocation);
   userLocationRef.current = userLocation;
 
-  // Kích hoạt lấy tọa độ tức thì ngay khi component mount để loại bỏ hoàn toàn độ trễ khởi động (<100ms)
-  useEffect(() => {
-    fetchRealGpsLocation(false, true);
-  }, [fetchRealGpsLocation]);
-
-  // Tự động kiểm tra quyền & làm mới vị trí khi tab được focus
+  // Tự động kiểm tra quyền & làm mới vị trí khi tab được focus (Trì hoãn sau khi chuyển tab hoàn tất)
   useFocusEffect(
     useCallback(() => {
-      if (!userLocationRef.current) {
-        fetchRealGpsLocation(false, true);
-      }
+      const task = InteractionManager.runAfterInteractions(() => {
+        if (!userLocationRef.current) {
+          fetchRealGpsLocation(false, true);
+        }
+      });
       return () => {
+        task.cancel();
         // Thoát khỏi màn hình bản đồ: Tự động tắt GPS và dừng theo dõi
         stopAllTracking();
         setTabBarVisible(true);
@@ -714,7 +712,7 @@ export default function MapScreen() {
             geolocationEnabled={true}
             cacheEnabled={true}
             cacheMode="LOAD_CACHE_ELSE_NETWORK"
-            androidLayerType="hardware"
+            androidLayerType="none"
             mixedContentMode="always"
             allowsInlineMediaPlayback={true}
             startInLoadingState={true}

@@ -26,8 +26,8 @@ if (!isExpoGo) {
  */
 export async function saveGradesForWidget(
   gpaSummary: {
-    gpa4?: string;
-    gpa10?: string;
+    gpa4?: string | number;
+    gpa10?: string | number;
     totalCredits?: number;
     rank?: string;
     rankColor?: string;
@@ -35,19 +35,34 @@ export async function saveGradesForWidget(
   studentInfo?: { name?: string; mssv?: string }
 ) {
   try {
+    let sName = studentInfo?.name;
+    let sMssv = studentInfo?.mssv;
+
+    if (!sMssv) {
+      try {
+        const userStr = await AsyncStorage.getItem("@auth_user");
+        if (userStr) {
+          const u = JSON.parse(userStr);
+          sMssv = u.mssv || u.masv || "";
+          sName = sName || u.ho_ten || u.fullName || "";
+        }
+      } catch {}
+    }
+
     const payload: GradesWidgetData = {
-      gpa4: gpaSummary?.gpa4 || "3.52",
-      gpa10: gpaSummary?.gpa10 || "8.20",
-      totalCredits: gpaSummary?.totalCredits || 72,
-      rank: gpaSummary?.rank || "Giỏi",
+      gpa4: gpaSummary?.gpa4 !== undefined && gpaSummary?.gpa4 !== null ? String(gpaSummary.gpa4) : "--",
+      gpa10: gpaSummary?.gpa10 !== undefined && gpaSummary?.gpa10 !== null ? String(gpaSummary.gpa10) : "--",
+      totalCredits: gpaSummary?.totalCredits !== undefined && gpaSummary?.totalCredits !== null ? Number(gpaSummary.totalCredits) : 0,
+      rank: gpaSummary?.rank || "Chưa có",
       rankColor: gpaSummary?.rankColor || "#10B981",
-      studentName: studentInfo?.name || "Sinh viên",
-      mssv: studentInfo?.mssv || "",
+      studentName: sName || "Sinh viên",
+      mssv: sMssv || "",
+      updatedAt: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
     };
 
     await AsyncStorage.setItem(GRADES_WIDGET_KEY, JSON.stringify(payload));
 
-    // Yêu cầu Android cập nhật giao diện widget ngay lập tức (chỉ chạy khi đã build APK)
+    // Yêu cầu Android cập nhật giao diện widget ngay lập tức
     if (requestWidgetUpdate) {
       await requestWidgetUpdate({
         widgetName: "GradesWidget",
@@ -67,8 +82,9 @@ export async function saveScheduleForWidget(
 ) {
   try {
     const now = new Date();
-    const dayNames = ["CHỦ NHẬT", "THỨ HAI", "THỨ BA", "THỨ TƯ", "THỨ NĂM", "THỨ SÁU", "THỨ BẢY"];
-    const dateStr = `${dayNames[now.getDay()]} • ${now.getDate()}/${now.getMonth() + 1}`;
+    const dayNames = ["CN", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const dateStr = `${dayNames[now.getDay()]}, ${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
 
     let payload: ScheduleWidgetData;
 
@@ -76,18 +92,20 @@ export async function saveScheduleForWidget(
       const first = todayClasses[0];
       payload = {
         hasClasses: true,
-        subjectName: first.ten_hoc_phan || first.ten_hp || first.subject || "Học phần chưa đặt tên",
-        courseName: first.ten_hoc_phan || first.ten_hp || first.subject || "Học phần chưa đặt tên",
+        subjectName: first.ten_hoc_phan || first.ten_hp || first.subject || first.course || "Học phần chưa đặt tên",
+        courseName: first.ten_hoc_phan || first.ten_hp || first.subject || first.course || "Học phần chưa đặt tên",
         room: first.phong || first.room || "Phòng học",
-        periodText: first.tiet ? `Tiết ${first.tiet}` : "Theo TKB",
+        periodText: first.tiet ? (String(first.tiet).startsWith("Tiết") ? String(first.tiet) : `Tiết ${first.tiet}`) : "Theo TKB",
         lecturer: first.giang_vien || first.lecturer || "",
         dateStr,
         remainingCount: todayClasses.length - 1,
+        totalToday: todayClasses.length,
       };
     } else {
       payload = {
         hasClasses: false,
         dateStr,
+        totalToday: 0,
       };
     }
 

@@ -42,7 +42,7 @@ function ArticleCardImage({ imageUrl, index }: { imageUrl?: string; index: numbe
       style={{ width: "100%", height: 160, backgroundColor: isDark ? "#1E293B" : "#E2E8F0" }}
       resizeMode="cover"
       onError={() => {
-        const fallback = CAMPUS_FALLBACK_IMAGES[index % CAMPUS_FALLBACK_IMAGES.length];
+        const fallback = getNewsImageUrl(null, index);
         if (currentUri !== fallback) {
           setCurrentUri(fallback);
         }
@@ -454,7 +454,7 @@ export default function AllArticlesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.primary} translucent={Platform.OS === "android"} />
+      <StatusBar hidden={true} />
 
       {/* ─── HEADER NAVY BLUE ─── */}
       <View

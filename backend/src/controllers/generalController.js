@@ -12,12 +12,17 @@ exports.getNotifications = async (req, res) => {
   const offset = (page - 1) * limit;
 
   try {
-    const [rows] = await db.query('SELECT * FROM notifications ORDER BY id DESC LIMIT ? OFFSET ?', [limit, offset]);
+    const [[countRow], [rows]] = await Promise.all([
+      db.query('SELECT COUNT(*) AS total FROM notifications'),
+      db.query('SELECT * FROM notifications ORDER BY id DESC LIMIT ? OFFSET ?', [limit, offset])
+    ]);
+    const total = Number(countRow?.total || 0);
     res.json({
       success: true,
       page,
       limit,
-      total: rows.length,
+      total,
+      totalPages: Math.ceil(total / limit),
       notifications: rows,
       data: rows
     });

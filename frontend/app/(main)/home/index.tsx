@@ -26,6 +26,7 @@ import {
   NewsOrAnnouncementItem,
   getNewsImageUrl,
 } from "../../../src/services/api";
+import { saveGradesForWidget, saveScheduleForWidget } from "../../../src/services/widgetService";
 
 import {
   StudentInfo,
@@ -285,6 +286,15 @@ export default function HomeScreen() {
         // Nếu không có môn học nào hoặc lịch đã bị xóa, dọn sạch trạng thái
         setNextClass(null);
       }
+
+      // Tự động đồng bộ Widget Lịch học hôm nay
+      if (Array.isArray(scheduleRes.todaySchedule)) {
+        saveScheduleForWidget(scheduleRes.todaySchedule).catch(() => {});
+      } else if (targetNextClass) {
+        saveScheduleForWidget([targetNextClass]).catch(() => {});
+      } else {
+        saveScheduleForWidget([]).catch(() => {});
+      }
     } else {
       setNextClass(null);
     }
@@ -408,27 +418,35 @@ export default function HomeScreen() {
         });
       }
       if (gradesRes?.success) {
+        let calculatedSummary: GpaSummary | null = null;
         if (gradesRes.summary && gradesRes.summary.gpa4 !== undefined) {
-          setGpaSummary({
+          calculatedSummary = {
             gpa4: String(gradesRes.summary.gpa4 || "0.00"),
             gpa10: String(gradesRes.summary.gpa10 || "0.00"),
             totalCredits: Number(gradesRes.summary.accumulatedCredits ?? gradesRes.summary.totalCredits ?? 0),
             rank: gradesRes.summary.academicRank?.label || "Chưa có",
             rankColor: gradesRes.summary.academicRank?.color || "#6B7280",
-          });
+          };
+          setGpaSummary(calculatedSummary);
         } else if (Array.isArray(gradesRes.data) && gradesRes.data.length > 0) {
           const parsedSummary = parseGpaSummary(gradesRes.data);
           if (parsedSummary) {
+            calculatedSummary = parsedSummary;
             setGpaSummary(parsedSummary);
           }
         } else if (isRealAccount) {
-          setGpaSummary({
+          calculatedSummary = {
             gpa4: "0.00",
             gpa10: "0.00",
             totalCredits: 0,
             rank: "Chưa có",
             rankColor: "#6B7280",
-          });
+          };
+          setGpaSummary(calculatedSummary);
+        }
+
+        if (calculatedSummary && isRealAccount) {
+          saveGradesForWidget(calculatedSummary, { name: officialName || student.ho_ten, mssv }).catch(() => {});
         }
       }
     } catch {
@@ -656,7 +674,7 @@ export default function HomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.primary} translucent={Platform.OS === "android"} />
+      <StatusBar hidden={true} />
 
       {/* ─── CUỘN NỘI DUNG TOÀN MÀN HÌNH (BAO GỒM HEADER) ─── */}
       <ScrollView

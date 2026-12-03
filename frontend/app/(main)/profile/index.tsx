@@ -419,7 +419,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <StatusBar style="light" backgroundColor="transparent" translucent={true} />
+      <StatusBar hidden={true} />
       
       <NavHeader
         title={isGuest ? "Tài khoản khách" : "Hồ sơ sinh viên"}

@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { Alert, Platform } from "react-native";
+import { Alert, Platform, InteractionManager } from "react-native";
 import * as Location from "expo-location";
 import { useFocusEffect } from "expo-router";
 import { calculateDistanceKm } from "../utils";
@@ -348,13 +348,21 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
     [onBearingUpdated]
   );
 
-  // Quản lý vòng đời khi chuyển Tab
+  // Quản lý vòng đời khi chuyển Tab - Trì hoãn cảm biến nặng sau khi animation chuyển Tab hoàn tất
   useFocusEffect(
     useCallback(() => {
       isTabFocusedRef.current = true;
-      startHeadingTracking();
-      startPositionWatch();
+      const task = InteractionManager.runAfterInteractions(() => {
+        if (!isTabFocusedRef.current || !isMountedRef.current) return;
+        // Chỉ bật cảm biến la bàn khi người dùng đang thực sự bật compassMode
+        if (compassModeRef.current) {
+          startHeadingTracking();
+        }
+        startPositionWatch();
+      });
+
       return () => {
+        task.cancel();
         isTabFocusedRef.current = false;
         setLocationLoading(false);
         setShowLocationPicker(false);

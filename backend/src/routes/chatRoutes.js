@@ -5,6 +5,16 @@ const ragService = require("../services/ragService");
 // Rate limit in-memory: Chống spam và cào token (tối đa 20 câu / phút / người dùng)
 const rateLimitMap = new Map();
 
+// Tự động dọn dẹp entries hết hạn mỗi 5 phút tránh memory leak
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, data] of rateLimitMap) {
+    if (now > data.resetTime) {
+      rateLimitMap.delete(key);
+    }
+  }
+}, 5 * 60 * 1000);
+
 /**
  * @swagger
  * /api/chat/ask:

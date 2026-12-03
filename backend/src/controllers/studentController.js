@@ -26,46 +26,42 @@ const TTN_CONFIG = {
   }
 };
 
-// Helper trích xuất mã sinh viên (MSSV) từ mọi vị trí trong request
+// Helper trích xuất mã sinh viên (MSSV) từ mọi vị trí trong request & làm sạch an toàn
 const getMssvFromReq = async (req) => {
+  let raw = '';
   if (req.body) {
-    if (req.body.mssv) return String(req.body.mssv).trim();
-    if (req.body.masv) return String(req.body.masv).trim();
-    if (req.body.msv) return String(req.body.msv).trim();
-    if (req.body.studentId) return String(req.body.studentId).trim();
-    if (req.body.student_id) return String(req.body.student_id).trim();
+    raw = req.body.mssv || req.body.masv || req.body.msv || req.body.studentId || req.body.student_id || '';
   }
-  if (req.query) {
-    if (req.query.mssv) return String(req.query.mssv).trim();
-    if (req.query.masv) return String(req.query.masv).trim();
-    if (req.query.msv) return String(req.query.msv).trim();
+  if (!raw && req.query) {
+    raw = req.query.mssv || req.query.masv || req.query.msv || '';
   }
-  if (req.params) {
-    if (req.params.mssv) return String(req.params.mssv).trim();
-    if (req.params.masv) return String(req.params.masv).trim();
-    if (req.params.msv) return String(req.params.msv).trim();
+  if (!raw && req.params) {
+    raw = req.params.mssv || req.params.masv || req.params.msv || '';
   }
-  if (req.headers) {
-    if (req.headers['x-mssv']) return String(req.headers['x-mssv']).trim();
-    if (req.headers['x-masv']) return String(req.headers['x-masv']).trim();
-    if (req.headers['x-msv']) return String(req.headers['x-msv']).trim();
+  if (!raw && req.headers) {
+    raw = req.headers['x-mssv'] || req.headers['x-masv'] || req.headers['x-msv'] || '';
   }
 
-  const authHeader = req.headers ? req.headers['authorization'] : null;
-  if (authHeader) {
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (token.startsWith('jwt-token-')) {
-      const parts = token.split('-');
-      if (parts.length >= 3 && parts[2]) {
-        return parts[2].trim();
+  if (!raw) {
+    const authHeader = req.headers ? req.headers['authorization'] : null;
+    if (authHeader) {
+      const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+      if (token.startsWith('jwt-token-')) {
+        const parts = token.split('-');
+        if (parts.length >= 3 && parts[2]) {
+          raw = parts[2].trim();
+        }
+      } else if (token && !token.includes(' ') && token.length <= 15) {
+        raw = token.trim();
       }
     }
-    if (token && !token.includes(' ') && token.length <= 15) {
-      return token.trim();
-    }
   }
 
-  return 'guest';
+  const str = String(raw || '').trim();
+  // Sanitization: MSSV chỉ cho phép chữ cái, chữ số, dấu gạch ngang/dưới hoặc email hợp lệ, độ dài tối đa 50 ký tự
+  if (!str) return 'guest';
+  const clean = str.replace(/[^a-zA-Z0-9_\-@.]/g, '').slice(0, 50);
+  return clean || 'guest';
 };
 
 // Helper kiểm tra tài khoản khách

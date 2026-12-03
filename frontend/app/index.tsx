@@ -118,7 +118,7 @@ export default function Index() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      <StatusBar hidden={true} />
 
       {/* Nền Gradient chuyên nghiệp Deep Sapphire -> Midnight Navy */}
       <LinearGradient

@@ -10,15 +10,23 @@ export interface GradesWidgetData {
   rankColor?: string;
   studentName?: string;
   mssv?: string;
+  updatedAt?: string;
 }
 
 export function GradesWidget({ data }: { data?: GradesWidgetData | null }) {
-  const gpa4 = data?.gpa4 || "3.52";
-  const gpa10 = data?.gpa10 || "8.20";
-  const credits = data?.totalCredits || 72;
-  const rank = data?.rank || "Giỏi";
+  const gpa4 = data?.gpa4 ? String(data.gpa4) : "--";
+  const gpa10 = data?.gpa10 ? String(data.gpa10) : "--";
+  const credits = data?.totalCredits !== undefined && data?.totalCredits !== null ? Number(data.totalCredits) : 0;
+  const rank = data?.rank || "Chưa xếp loại";
   const studentName = data?.studentName || "Sinh viên";
-  const mssv = data?.mssv ? ` (${data.mssv})` : "";
+  const mssv = data?.mssv ? ` • ${data.mssv}` : "";
+
+  // Màu sắc badge xếp loại học lực
+  const isGood = rank.includes("Xuất sắc") || rank.includes("Giỏi");
+  const isFair = rank.includes("Khá");
+  const rankBg = isGood ? "#064E3B" : isFair ? "#451A03" : "#1E293B";
+  const rankText = isGood ? "#6EE7B7" : isFair ? "#FCD34D" : "#94A3B8";
+  const rankBorder = isGood ? "#059669" : isFair ? "#D97706" : "#334155";
 
   return (
     <FlexWidget
@@ -27,14 +35,16 @@ export function GradesWidget({ data }: { data?: GradesWidgetData | null }) {
         width: "match_parent",
         justifyContent: "space-between",
         alignItems: "flex-start",
-        backgroundColor: "#0F172A",
-        borderRadius: 20,
-        padding: 14,
+        backgroundColor: "#0B1120",
+        borderRadius: 22,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: "#1E293B",
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: "myfirstapp://(main)/grades" }}
     >
-      {/* HEADER: Tiêu đề & Logo tên trường */}
+      {/* ─── 1. HEADER: BRAND & SINH VIÊN ─── */}
       <FlexWidget
         style={{
           width: "match_parent",
@@ -43,57 +53,81 @@ export function GradesWidget({ data }: { data?: GradesWidgetData | null }) {
           alignItems: "center",
         }}
       >
+        {/* Brand Smart Campus TTN */}
         <FlexWidget style={{ flexDirection: "row", alignItems: "center" }}>
           <FlexWidget
             style={{
-              width: 8,
-              height: 8,
-              borderRadius: 4,
-              backgroundColor: "#10B981",
+              width: 7,
+              height: 7,
+              borderRadius: 3.5,
+              backgroundColor: "#38BDF8",
               marginRight: 6,
             }}
           />
           <TextWidget
-            text="ĐH TÂY NGUYÊN • ĐIỂM TÍCH LŨY"
+            text="KẾT QUẢ HỌC TẬP • TTN"
             style={{
-              color: "#94A3B8",
-              fontSize: 10,
+              color: "#38BDF8",
+              fontSize: 9.5,
               fontWeight: "bold",
-              letterSpacing: 0.5,
+              letterSpacing: 0.6,
             }}
           />
         </FlexWidget>
 
-        <TextWidget
-          text={studentName + mssv}
-          truncate="END"
-          maxLines={1}
+        {/* Tên & MSSV pill */}
+        <FlexWidget
           style={{
-            color: "#64748B",
-            fontSize: 10,
-            fontWeight: "500",
+            backgroundColor: "#1E293B",
+            borderRadius: 6,
+            paddingHorizontal: 6,
+            paddingVertical: 2,
           }}
-        />
+        >
+          <TextWidget
+            text={studentName + mssv}
+            truncate="END"
+            maxLines={1}
+            style={{
+              color: "#94A3B8",
+              fontSize: 9,
+              fontWeight: "600",
+            }}
+          />
+        </FlexWidget>
       </FlexWidget>
 
-      {/* BODY: GPA HỆ 4 & HỆ 10 NỔI BẬT */}
+      {/* ─── 2. BODY: 3 KHỐI CHỈ SỐ HỌC LỰC NỔI BẬT ─── */}
       <FlexWidget
         style={{
           width: "match_parent",
           flexDirection: "row",
-          alignItems: "flex-end",
           justifyContent: "space-between",
-          marginVertical: 4,
+          alignItems: "center",
+          marginVertical: 2,
         }}
       >
-        {/* GPA 4.0 */}
-        <FlexWidget style={{ flexDirection: "column" }}>
+        {/* Cột 1: GPA HỆ 4 */}
+        <FlexWidget
+          style={{
+            flex: 1,
+            backgroundColor: "#131D33",
+            borderRadius: 12,
+            paddingVertical: 6,
+            paddingHorizontal: 8,
+            alignItems: "center",
+            marginRight: 4,
+            borderWidth: 1,
+            borderColor: "#1E2E4E",
+          }}
+        >
           <TextWidget
             text="GPA HỆ 4"
             style={{
-              color: "#94A3B8",
-              fontSize: 9,
+              color: "#FBBF24",
+              fontSize: 8.5,
               fontWeight: "bold",
+              letterSpacing: 0.4,
               marginBottom: 1,
             }}
           />
@@ -101,31 +135,45 @@ export function GradesWidget({ data }: { data?: GradesWidgetData | null }) {
             <TextWidget
               text={gpa4}
               style={{
-                color: "#FBBF24",
-                fontSize: 28,
+                color: "#FCD34D",
+                fontSize: 22,
                 fontWeight: "bold",
               }}
             />
             <TextWidget
-              text=" /4.0"
+              text="/4.0"
               style={{
-                color: "#64748B",
-                fontSize: 13,
-                fontWeight: "bold",
-                marginLeft: 2,
+                color: "#94A3B8",
+                fontSize: 9,
+                fontWeight: "500",
+                marginLeft: 1,
+                marginBottom: 2,
               }}
             />
           </FlexWidget>
         </FlexWidget>
 
-        {/* GPA 10 */}
-        <FlexWidget style={{ flexDirection: "column", alignItems: "flex-end" }}>
+        {/* Cột 2: THANG 10 */}
+        <FlexWidget
+          style={{
+            flex: 1,
+            backgroundColor: "#131D33",
+            borderRadius: 12,
+            paddingVertical: 6,
+            paddingHorizontal: 8,
+            alignItems: "center",
+            marginRight: 4,
+            borderWidth: 1,
+            borderColor: "#1E2E4E",
+          }}
+        >
           <TextWidget
             text="THANG 10"
             style={{
-              color: "#94A3B8",
-              fontSize: 9,
+              color: "#38BDF8",
+              fontSize: 8.5,
               fontWeight: "bold",
+              letterSpacing: 0.4,
               marginBottom: 1,
             }}
           />
@@ -133,7 +181,7 @@ export function GradesWidget({ data }: { data?: GradesWidgetData | null }) {
             <TextWidget
               text={gpa10}
               style={{
-                color: "#38BDF8",
+                color: "#60A5FA",
                 fontSize: 22,
                 fontWeight: "bold",
               }}
@@ -141,67 +189,106 @@ export function GradesWidget({ data }: { data?: GradesWidgetData | null }) {
             <TextWidget
               text="/10"
               style={{
-                color: "#64748B",
-                fontSize: 11,
+                color: "#94A3B8",
+                fontSize: 9,
                 fontWeight: "500",
-                marginLeft: 2,
+                marginLeft: 1,
+                marginBottom: 2,
+              }}
+            />
+          </FlexWidget>
+        </FlexWidget>
+
+        {/* Cột 3: TÍN CHỈ TÍCH LŨY */}
+        <FlexWidget
+          style={{
+            flex: 1,
+            backgroundColor: "#131D33",
+            borderRadius: 12,
+            paddingVertical: 6,
+            paddingHorizontal: 8,
+            alignItems: "center",
+            borderWidth: 1,
+            borderColor: "#1E2E4E",
+          }}
+        >
+          <TextWidget
+            text="TÍCH LŨY"
+            style={{
+              color: "#34D399",
+              fontSize: 8.5,
+              fontWeight: "bold",
+              letterSpacing: 0.4,
+              marginBottom: 1,
+            }}
+          />
+          <FlexWidget style={{ flexDirection: "row", alignItems: "flex-end" }}>
+            <TextWidget
+              text={String(credits)}
+              style={{
+                color: "#6EE7B7",
+                fontSize: 22,
+                fontWeight: "bold",
+              }}
+            />
+            <TextWidget
+              text=" tín"
+              style={{
+                color: "#94A3B8",
+                fontSize: 9,
+                fontWeight: "500",
+                marginLeft: 1,
+                marginBottom: 2,
               }}
             />
           </FlexWidget>
         </FlexWidget>
       </FlexWidget>
 
-      {/* FOOTER: TÍN CHỈ TÍCH LŨY & XẾP LOẠI HỌC LỰC */}
+      {/* ─── 3. FOOTER: XẾP LOẠI HỌC LỰC & GỢI Ý MỞ APP ─── */}
       <FlexWidget
         style={{
           width: "match_parent",
           flexDirection: "row",
           justifyContent: "space-between",
           alignItems: "center",
-          backgroundColor: "#1E293B",
-          borderRadius: 12,
+          backgroundColor: "#131D33",
+          borderRadius: 10,
           paddingHorizontal: 10,
-          paddingVertical: 6,
+          paddingVertical: 5,
         }}
       >
-        <FlexWidget style={{ flexDirection: "row", alignItems: "center" }}>
-          <TextWidget
-            text="Tích lũy: "
-            style={{
-              color: "#94A3B8",
-              fontSize: 11,
-            }}
-          />
-          <TextWidget
-            text={`${credits} tín chỉ`}
-            style={{
-              color: "#F1F5F9",
-              fontSize: 11,
-              fontWeight: "bold",
-            }}
-          />
-        </FlexWidget>
-
         {/* Badge xếp loại */}
         <FlexWidget
           style={{
-            backgroundColor: "#064E3B",
-            borderRadius: 8,
+            backgroundColor: rankBg,
+            borderRadius: 6,
             paddingHorizontal: 8,
             paddingVertical: 2,
+            borderWidth: 1,
+            borderColor: rankBorder,
           }}
         >
           <TextWidget
             text={`★ ${rank}`}
             style={{
-              color: "#6EE7B7",
+              color: rankText,
               fontSize: 10,
               fontWeight: "bold",
             }}
           />
         </FlexWidget>
+
+        {/* Call to action */}
+        <TextWidget
+          text="Chạm xem bảng điểm »"
+          style={{
+            color: "#60A5FA",
+            fontSize: 10,
+            fontWeight: "bold",
+          }}
+        />
       </FlexWidget>
     </FlexWidget>
   );
 }
-

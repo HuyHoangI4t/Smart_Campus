@@ -299,6 +299,18 @@ async function fetchNewsFromRss() {
         });
       }
     });
+
+    // Tự động cào ảnh gốc từ trang chi tiết cho các bài RSS thiếu thẻ <img> trong description
+    for (const item of items) {
+      if (!item.imageUrl && item.link && item.link.startsWith('http')) {
+        try {
+          const detail = await fetchFullArticleDetail(item.link);
+          if (detail && detail.images && detail.images.length > 0) {
+            item.imageUrl = detail.images[0];
+          }
+        } catch (_) {}
+      }
+    }
   } catch (error) {
     console.warn('Lỗi lấy RSS Tin tức:', error.message);
   }

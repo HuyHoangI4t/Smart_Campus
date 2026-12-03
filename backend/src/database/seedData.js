@@ -11,10 +11,10 @@
 
 // 1. Tài khoản Quản trị viên khởi tạo
 const DEFAULT_ADMIN_USER = {
-  mssv: 'admin',
+  mssv: process.env.ADMIN_DEFAULT_USER || 'admin',
   ho_ten: 'Quản trị viên Hệ thống',
-  email: 'admin@ttn.edu.vn',
-  passwordPlain: 'admin123',
+  email: process.env.ADMIN_DEFAULT_EMAIL || 'admin@ttn.edu.vn',
+  passwordPlain: process.env.ADMIN_DEFAULT_PASSWORD || 'admin123',
   role: 'admin',
   so_dien_thoai: '0901234567',
   lop: 'Ban Quản trị',
