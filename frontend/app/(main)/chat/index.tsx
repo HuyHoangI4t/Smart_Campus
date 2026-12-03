@@ -24,7 +24,9 @@ import {
   ChatMessage,
   ChatSuggestion,
   ChatAction,
+  ChatArticleCard,
 } from "../../../src/services/api/chatApi";
+import { getNewsImageUrl } from "../../../src/services/api";
 import {
   ChatMessageItem,
   ChatWelcomeView,
@@ -161,6 +163,37 @@ export default function ChatBotScreen() {
     [router]
   );
 
+  const handleOpenArticle = useCallback(
+    (article: ChatArticleCard) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      const finalImgUrl = article.imageUrl ? getNewsImageUrl(article.imageUrl, 0) : "";
+      router.push({
+        pathname: "/(main)/home/home_detail",
+        params: {
+          id: String(article.id || ""),
+          title: article.title,
+          summary: article.summary || "",
+          content: article.content || article.summary || "",
+          date: article.date || "",
+          sender: article.sender || "Trường Đại học Tây Nguyên",
+          author: article.author || article.sender || "Trường Đại học Tây Nguyên",
+          category: article.category || (article.type === "news" ? "Tin hoạt động" : "Thông báo sinh viên"),
+          source: article.sourceName || "Website TTN.edu.vn",
+          badge: article.badge || (article.type === "news" ? "Tin hoạt động" : "Thông báo SV"),
+          link: article.link || "",
+          type: article.type || "news",
+          imageUrl: finalImgUrl,
+          isFallback: "false",
+          attachments:
+            article.attachments && article.attachments.length > 0
+              ? JSON.stringify(article.attachments)
+              : "",
+        },
+      });
+    },
+    [router]
+  );
+
   const handleSendMessage = useCallback(
     async (textToSend?: string) => {
       const text = (textToSend || inputMessage).trim();
@@ -192,6 +225,7 @@ export default function ChatBotScreen() {
           role: "assistant",
           content: response.reply,
           intent: response.intent,
+          article: response.article,
           action: response.action,
           suggested_questions: response.suggested_questions,
           engine: response.engine,
@@ -284,6 +318,7 @@ export default function ChatBotScreen() {
               <ChatMessageItem
                 message={item}
                 onExecuteAction={handleExecuteAction}
+                onOpenArticle={handleOpenArticle}
                 onSelectPrompt={handleSendMessage}
               />
             )}

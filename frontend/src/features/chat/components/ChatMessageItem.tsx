@@ -1,13 +1,14 @@
 import React, { memo } from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, Text, TouchableOpacity, Image, Linking } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { GlassView } from "../../../components/GlassView";
 import { useTheme } from "../../../context/ThemeContext";
+import { getNewsImageUrl, getAttachmentDownloadUrl } from "../../../services/api/newsApi";
 import { parseBotMarkdown } from "../markdownUtils";
 import { ChatBotAvatar } from "./ChatBotAvatar";
-import { ChatMessage, ChatAction } from "../types";
+import { ChatMessage, ChatAction, ChatArticleCard } from "../types";
 import { messageStyles as styles } from "./chatMessage.styles";
 
 const ACTION_MAP: Record<string, { label: string; icon: keyof typeof Feather.glyphMap }> = {
@@ -27,12 +28,14 @@ const ACTION_MAP: Record<string, { label: string; icon: keyof typeof Feather.gly
 interface ChatMessageItemProps {
   message: ChatMessage;
   onExecuteAction: (action?: ChatAction) => void;
+  onOpenArticle?: (article: ChatArticleCard) => void;
   onSelectPrompt: (text: string) => void;
 }
 
 export const ChatMessageItem = memo(function ChatMessageItem({
   message,
   onExecuteAction,
+  onOpenArticle,
   onSelectPrompt,
 }: ChatMessageItemProps) {
   const { colors, isDark } = useTheme();
@@ -85,9 +88,19 @@ export const ChatMessageItem = memo(function ChatMessageItem({
     intentBorder = isDark ? "rgba(245, 158, 11, 0.45)" : "rgba(217, 119, 6, 0.25)";
     intentText = colors.warning;
     intentIcon = "file-text";
+  } else if (message.intent === "NEWS_INFO") {
+    intentBg = isDark ? "rgba(14, 165, 233, 0.22)" : "rgba(2, 132, 199, 0.10)";
+    intentBorder = isDark ? "rgba(14, 165, 233, 0.45)" : "rgba(2, 132, 199, 0.25)";
+    intentText = "#0284C7";
+    intentIcon = "rss";
   }
 
-  const actionInfo = message.action && message.action.type !== "NONE" ? ACTION_MAP[message.action.type] : null;
+  const actionInfo =
+    message.action &&
+    message.action.type !== "NONE" &&
+    !(message.article && message.action.type === "OPEN_NEWS")
+      ? ACTION_MAP[message.action.type]
+      : null;
 
   return (
     <View style={[styles.messageRow, styles.messageRowBot]}>
@@ -137,6 +150,139 @@ export const ChatMessageItem = memo(function ChatMessageItem({
         <View style={styles.botContentContainer}>
           {parseBotMarkdown(message.content, colors.text, colors.primary)}
         </View>
+
+        {message.article && (
+          <View
+            style={[
+              styles.articleCard,
+              {
+                backgroundColor: isDark ? "rgba(15, 23, 42, 0.72)" : "#F8FAFC",
+                borderColor: isDark ? "rgba(59, 130, 246, 0.30)" : "#E2E8F0",
+              },
+            ]}
+          >
+            <View style={styles.articleHeaderRow}>
+              {message.article.imageUrl ? (
+                <Image
+                  source={{ uri: getNewsImageUrl(message.article.imageUrl, 0) }}
+                  style={styles.articleThumb}
+                  resizeMode="cover"
+                />
+              ) : null}
+
+              <View style={{ flex: 1 }}>
+                <View style={styles.articleMetaRow}>
+                  <Text
+                    style={[
+                      styles.articleBadgeText,
+                      {
+                        backgroundColor:
+                          message.article.type === "announcement"
+                            ? isDark
+                              ? "rgba(245, 158, 11, 0.22)"
+                              : "#FEF3C7"
+                            : isDark
+                            ? "rgba(59, 130, 246, 0.22)"
+                            : "#DBEAFE",
+                        color:
+                          message.article.type === "announcement"
+                            ? isDark
+                              ? "#FBBF24"
+                              : "#B45309"
+                            : isDark
+                            ? "#93C5FD"
+                            : "#1D4ED8",
+                      },
+                    ]}
+                  >
+                    {message.article.badge || (message.article.type === "announcement" ? "Thông báo" : "Tin tức")}
+                  </Text>
+                  {message.article.date ? (
+                    <Text style={[styles.articleDateText, { color: colors.textMuted }]}>
+                      {message.article.date}
+                    </Text>
+                  ) : null}
+                </View>
+
+                <Text style={[styles.articleTitle, { color: colors.text }]} numberOfLines={2}>
+                  {message.article.title}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.articleActionsRow}>
+              <TouchableOpacity
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+                  if (onOpenArticle && message.article) {
+                    onOpenArticle(message.article);
+                  } else {
+                    onExecuteAction({ type: "OPEN_NEWS", target_id: null });
+                  }
+                }}
+                activeOpacity={0.82}
+                style={[styles.articlePrimaryBtn, { backgroundColor: colors.primary }]}
+                accessibilityRole="button"
+                accessibilityLabel="Xem chi tiết bài viết"
+              >
+                <Feather name="book-open" size={13} color="#FFFFFF" />
+                <Text style={styles.articlePrimaryBtnText}>Xem tin</Text>
+              </TouchableOpacity>
+
+              {message.article.link && message.article.link.startsWith("http") ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                    Linking.openURL(message.article!.link).catch(() => {});
+                  }}
+                  activeOpacity={0.78}
+                  style={[
+                    styles.articleLinkBtn,
+                    {
+                      backgroundColor: isDark ? "#1E293B" : "#FFFFFF",
+                      borderColor: isDark ? "#334155" : "#CBD5E1",
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Mở liên kết gốc bài viết"
+                >
+                  <Feather name="external-link" size={13} color={colors.primary} />
+                  <Text style={[styles.articleLinkBtnText, { color: colors.primary }]}>Mở link</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            {Array.isArray(message.article.attachments) && message.article.attachments.length > 0 && (
+              <View style={styles.attachmentList}>
+                {message.article.attachments.slice(0, 2).map((att, attIdx) => (
+                  <TouchableOpacity
+                    key={`${att.url}-${attIdx}`}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                      Linking.openURL(getAttachmentDownloadUrl(att.url)).catch(() => {});
+                    }}
+                    activeOpacity={0.78}
+                    style={[
+                      styles.attachmentItem,
+                      {
+                        backgroundColor: isDark ? "rgba(30, 41, 59, 0.9)" : "#EFF6FF",
+                        borderColor: isDark ? "rgba(59, 130, 246, 0.35)" : "#BFDBFE",
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Tải tệp đính kèm ${att.title}`}
+                  >
+                    <Feather name="paperclip" size={12.5} color={colors.primary} />
+                    <Text style={[styles.attachmentText, { color: colors.text }]} numberOfLines={1}>
+                      {att.title || "Tệp đính kèm"}
+                    </Text>
+                    <Feather name="download" size={13} color={colors.primary} />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
 
         {actionInfo && message.action && (
           <TouchableOpacity

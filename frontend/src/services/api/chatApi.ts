@@ -38,6 +38,7 @@ export async function apiAskChatbot(
         success: true,
         intent: json.data.intent,
         reply: json.data.reply,
+        article: json.data.article,
         action: json.data.action,
         suggested_questions: json.data.suggested_questions,
         engine: json.data.engine,
@@ -83,10 +84,10 @@ export async function apiGetChatSuggestions(): Promise<ChatSuggestion[]> {
   }
 
   return [
-    { id: "q1", text: "Lịch học hôm nay của mình", icon: "calendar" },
-    { id: "q2", text: "Điểm GPA của mình thế nào", icon: "bar-chart-2" },
-    { id: "q3", text: "Quy chế xét học bổng", icon: "award" },
-    { id: "q4", text: "Chỉ đường đến Nhà học số 9", icon: "map-pin" },
-    { id: "q5", text: "Hotline bảo vệ và y tế trường", icon: "phone-call" },
+    { id: "q1", text: "Tin tức mới nhất của trường", icon: "file-text" },
+    { id: "q2", text: "Thông báo sinh viên mới nhất", icon: "bell" },
+    { id: "q3", text: "Lịch học hôm nay của mình", icon: "calendar" },
+    { id: "q4", text: "Điểm GPA của mình thế nào", icon: "bar-chart-2" },
+    { id: "q5", text: "Quy chế xét học bổng", icon: "award" },
   ];
 }

@@ -1,5 +1,7 @@
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
+const { execSync } = require('child_process');
 const dotenv = require('dotenv');
 const cors = require('cors');
 
@@ -9,6 +11,15 @@ const app = express();
 const PORT = process.env.PORT || 5001;
 const API_URL = process.env.API_URL || 'http://localhost:5000';
 
+const distPath = path.join(__dirname, 'dist');
+const distIndexPath = path.join(distPath, 'index.html');
+
+// Tự động build React bundle nếu thư mục dist chưa tồn tại
+if (!fs.existsSync(distIndexPath)) {
+  console.log('🔨 [Admin Portal] Chưa có bản build React (dist/), đang chạy vite build...');
+  execSync('npm run build', { cwd: __dirname, stdio: 'inherit' });
+}
+
 app.use(cors());
 
 // Cung cấp biến môi trường trực tiếp cho Client Browser qua /env.js
@@ -17,23 +28,18 @@ app.get(['/env.js', '/portal/env.js'], (req, res) => {
   res.send(`window.__ENV__ = ${JSON.stringify({ API_URL, PORT })};`);
 });
 
-// Phục vụ các tài nguyên tĩnh trong thư mục public (cả đường dẫn gốc và /portal)
-app.use(express.static(path.join(__dirname, 'public')));
-app.use('/portal', express.static(path.join(__dirname, 'public')));
+// Phục vụ ứng dụng React.js đã build (cả đường dẫn gốc và /portal)
+app.use(express.static(distPath));
+app.use('/portal', express.static(distPath));
 
-// Định tuyến SPA: chuyển các request còn lại về index.html
+// Định tuyến SPA: chuyển các request còn lại về dist/index.html
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  res.sendFile(distIndexPath);
 });
 
 app.listen(PORT, () => {
   console.log('\n======================================================');
-  console.log(`🎓 [Admin Portal] đang chạy tại: http://localhost:${PORT}`);
+  console.log(`🎓 [Admin Portal - React.js] đang chạy tại: http://localhost:${PORT}`);
   console.log(`🔗 [API Backend] kết nối tới: ${API_URL}`);
   console.log('======================================================\n');
-});
-
-// Thêm route cho trang chủ để tránh lỗi Cannot GET /
-app.get('/', (req, res) => {
-  res.sendFile(__dirname + '/public/index.html');
 });

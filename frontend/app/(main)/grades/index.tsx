@@ -12,7 +12,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTabBarScrollHandler } from "../../../src/components/MainTabs";
 import { GradesSkeleton } from "../../../src/components/Skeleton";
 import { LoginRequiredCard } from "../../../src/components/LoginRequiredCard";
-import { CourseDetailModal } from "../../../src/features/grades/components/CourseDetailModal";
+import {
+  CourseDetailModal,
+  GpaGoalModal,
+  analyzeCurrentTranscript,
+  getDefaultProgramCredits,
+  getDefaultTargetGpa,
+  simulateGoalPlan,
+} from "../../../src/features/grades";
 
 interface CourseGrade {
   code: string;
@@ -46,6 +53,10 @@ export default function GradesScreen() {
   const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<CourseGrade | null>(null);
   const [semesterStats, setSemesterStats] = useState<Record<string, any>>({});
+  const [goalModalVisible, setGoalModalVisible] = useState(false);
+  const [targetGpa, setTargetGpa] = useState<number>(3.2);
+  const [remainingNewCredits, setRemainingNewCredits] = useState<number>(20);
+  const [goalPrefsLoaded, setGoalPrefsLoaded] = useState(false);
 
   const fetchGrades = async () => {
     try {
@@ -232,6 +243,78 @@ export default function GradesScreen() {
     };
   }, [displayedGrades, selectedSemester, semesterStats]);
 
+  // Phân tích mục tiêu GPA (Giỏi / Xuất sắc / A full) dựa trên toàn bộ bảng điểm tích lũy
+  const transcriptAnalysis = useMemo(() => analyzeCurrentTranscript(grades), [grades]);
+
+  useEffect(() => {
+    if (!isLoggedIn || !studentInfo.mssv || grades.length === 0 || goalPrefsLoaded) return;
+    let active = true;
+    (async () => {
+      try {
+        const savedStr = await AsyncStorage.getItem(`@gpa_goal_${studentInfo.mssv}`);
+        if (savedStr && active) {
+          const parsed = JSON.parse(savedStr);
+          if (typeof parsed.targetGpa === "number" && parsed.targetGpa >= 2.0 && parsed.targetGpa <= 4.0) {
+            setTargetGpa(parsed.targetGpa);
+          } else {
+            setTargetGpa(getDefaultTargetGpa(transcriptAnalysis.currentGpa4));
+          }
+          if (typeof parsed.remainingNewCredits === "number" && parsed.remainingNewCredits >= 0) {
+            setRemainingNewCredits(parsed.remainingNewCredits);
+          } else {
+            const defTotal = getDefaultProgramCredits(transcriptAnalysis.accumulatedCredits, transcriptAnalysis.inProgressCredits);
+            setRemainingNewCredits(Math.max(transcriptAnalysis.inProgressCredits, defTotal - transcriptAnalysis.accumulatedCredits));
+          }
+        } else if (active) {
+          setTargetGpa(getDefaultTargetGpa(transcriptAnalysis.currentGpa4));
+          const defTotal = getDefaultProgramCredits(transcriptAnalysis.accumulatedCredits, transcriptAnalysis.inProgressCredits);
+          setRemainingNewCredits(Math.max(transcriptAnalysis.inProgressCredits, defTotal - transcriptAnalysis.accumulatedCredits));
+        }
+      } catch {
+        if (active) {
+          setTargetGpa(getDefaultTargetGpa(transcriptAnalysis.currentGpa4));
+          const defTotal = getDefaultProgramCredits(transcriptAnalysis.accumulatedCredits, transcriptAnalysis.inProgressCredits);
+          setRemainingNewCredits(Math.max(transcriptAnalysis.inProgressCredits, defTotal - transcriptAnalysis.accumulatedCredits));
+        }
+      } finally {
+        if (active) setGoalPrefsLoaded(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isLoggedIn, studentInfo.mssv, grades.length, goalPrefsLoaded, transcriptAnalysis.currentGpa4, transcriptAnalysis.accumulatedCredits, transcriptAnalysis.inProgressCredits]);
+
+  const handleUpdateTargetGpa = (val: number) => {
+    setTargetGpa(val);
+    if (studentInfo.mssv) {
+      AsyncStorage.setItem(
+        `@gpa_goal_${studentInfo.mssv}`,
+        JSON.stringify({ targetGpa: val, remainingNewCredits })
+      ).catch(() => {});
+    }
+  };
+
+  const handleUpdateRemainingNewCredits = (val: number) => {
+    setRemainingNewCredits(val);
+    if (studentInfo.mssv) {
+      AsyncStorage.setItem(
+        `@gpa_goal_${studentInfo.mssv}`,
+        JSON.stringify({ targetGpa, remainingNewCredits: val })
+      ).catch(() => {});
+    }
+  };
+
+  const goalSimulation = useMemo(
+    () =>
+      simulateGoalPlan({
+        transcript: transcriptAnalysis,
+        targetGpa,
+        remainingNewCredits,
+      }),
+    [transcriptAnalysis, targetGpa, remainingNewCredits]
+  );
+
   // Tự động nạp điểm số vào Widget Android khi có dữ liệu điểm
   useEffect(() => {
     if (isLoggedIn && (Number(totalCredits) > 0 || Number(gpa4) > 0)) {
@@ -395,26 +478,42 @@ export default function GradesScreen() {
           <Pressable
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-              router.push("/(main)/grades/grades_detail");
+              setGoalModalVisible(true);
             }}
             style={({ pressed }) => [
               {
                 marginTop: 16,
-                paddingVertical: 12,
+                paddingVertical: 11,
+                paddingHorizontal: 14,
                 borderRadius: 14,
                 backgroundColor: "rgba(255, 255, 255, 0.16)",
                 flexDirection: "row",
                 alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
+                justifyContent: "space-between",
+                gap: 8,
                 minHeight: 44, // Touch target >= 44pt
               },
               pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Xem bảng điểm chi tiết thành phần"
+            accessibilityLabel="Mục tiêu GPA và giả lập A full"
           >
-            <Text style={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF" }}>Xem bảng điểm chi tiết thành phần</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+              <Feather
+                name="target"
+                size={15}
+                color={goalSimulation.canReachAllANewOnly ? "#6EE7B7" : "#FDE68A"}
+              />
+              <Text style={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF", flexShrink: 1 }} numberOfLines={1}>
+                {transcriptAnalysis.gradedCredits === 0
+                  ? `Mục tiêu ${goalSimulation.targetLabel} (${targetGpa.toFixed(2)})`
+                  : goalSimulation.alreadyReached
+                  ? `Đạt ${goalSimulation.targetLabel} (${targetGpa.toFixed(2)}) • A full ${goalSimulation.maxGpaAllANewOnly.toFixed(2)}`
+                  : goalSimulation.canReachAllANewOnly
+                  ? `Mục tiêu ${goalSimulation.targetLabel}: A full đạt (${goalSimulation.maxGpaAllANewOnly.toFixed(2)})`
+                  : `Mục tiêu ${goalSimulation.targetLabel}: A full max ${goalSimulation.maxGpaAllANewOnly.toFixed(2)}`}
+              </Text>
+            </View>
             <Feather name="chevron-right" size={16} color="#FFFFFF" />
           </Pressable>
         </View>
@@ -629,6 +728,17 @@ export default function GradesScreen() {
       <CourseDetailModal
         course={selectedCourse}
         onClose={() => setSelectedCourse(null)}
+      />
+
+      {/* Modal đặt mục tiêu & giả lập A full / học cải thiện */}
+      <GpaGoalModal
+        visible={goalModalVisible}
+        onClose={() => setGoalModalVisible(false)}
+        grades={grades}
+        targetGpa={targetGpa}
+        remainingNewCredits={remainingNewCredits}
+        onChangeTargetGpa={handleUpdateTargetGpa}
+        onChangeRemainingNewCredits={handleUpdateRemainingNewCredits}
       />
     </View>
   );

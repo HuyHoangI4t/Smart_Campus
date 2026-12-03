@@ -5,11 +5,106 @@ const db = require('../config/db');
 
 const httpsAgent = new https.Agent({ rejectUnauthorized: false });
 
-const RSS_ANNOUNCEMENTS_URL = 'https://www.ttn.edu.vn/index.php/svthongbao?format=feed&type=rss';
-const RSS_NEWS_URL = 'https://www.ttn.edu.vn/index.php/mthongbao/tintuc?format=feed&type=rss';
+const TTN_BASE_URL = 'https://www.ttn.edu.vn';
+const RSS_ANNOUNCEMENTS_URL = `${TTN_BASE_URL}/index.php/svthongbao?format=feed&type=rss`;
+const RSS_NEWS_URL = `${TTN_BASE_URL}/index.php/mthongbao/tintuc?format=feed&type=rss`;
+const HTML_ANNOUNCEMENTS_URLS = [
+  `${TTN_BASE_URL}/index.php/svthongbao?limit=20`,
+  `${TTN_BASE_URL}/index.php/mthongbao/thongbaosv?limit=20`
+];
+const HTML_NEWS_URLS = [
+  `${TTN_BASE_URL}/index.php/mthongbao/tintuc?limit=20`
+];
+
+const MAX_HTML_ITEMS = 15;
+const DETAIL_FETCH_CONCURRENCY = 5;
+const REQUEST_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8'
+};
+
+function normalizeTtnUrl(rawUrl) {
+  if (!rawUrl) return '';
+  const cleaned = String(rawUrl).trim().split('#')[0];
+  if (!cleaned) return '';
+  if (/^https?:\/\//i.test(cleaned)) return cleaned;
+  return `${TTN_BASE_URL}${cleaned.startsWith('/') ? '' : '/'}${cleaned}`;
+}
+
+function buildIsoDateAtNoonPlus7(year, month, day, tieBreaker = 0) {
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  const secOffset = Math.max(0, Number(tieBreaker) || 0) % 3600;
+  const mins = String(Math.floor(secOffset / 60)).padStart(2, '0');
+  const secs = String(secOffset % 60).padStart(2, '0');
+  const dd = String(day).padStart(2, '0');
+  const mm = String(month).padStart(2, '0');
+  return {
+    dateStr: `${dd}/${mm}/${year}`,
+    rawDate: `${year}-${mm}-${dd}T12:${mins}:${secs}+07:00`
+  };
+}
+
+function parseVietnameseDate(text, tieBreaker = 0) {
+  if (!text) return null;
+  const str = String(text).replace(/\s+/g, ' ').trim();
+
+  // Định dạng Joomla tiếng Việt: "Thứ ba, 01 Tháng 12 2026"
+  const vnMatch = str.match(/(\d{1,2})\s+Th[áa]ng\s+(\d{1,2})\s+(\d{4})/i);
+  if (vnMatch) {
+    return buildIsoDateAtNoonPlus7(
+      parseInt(vnMatch[3], 10),
+      parseInt(vnMatch[2], 10),
+      parseInt(vnMatch[1], 10),
+      tieBreaker
+    );
+  }
+
+  // Định dạng DD/MM/YYYY hoặc DD-MM-YYYY
+  const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmyMatch) {
+    return buildIsoDateAtNoonPlus7(
+      parseInt(dmyMatch[3], 10),
+      parseInt(dmyMatch[2], 10),
+      parseInt(dmyMatch[1], 10),
+      tieBreaker
+    );
+  }
+
+  return null;
+}
+
+function extractArticleIdFromUrl(articleUrl) {
+  if (!articleUrl) return 0;
+  const match = String(articleUrl).match(/\/(\d+)(?:-[^/?#]+)?(?:[/?#]|$)/);
+  return match ? parseInt(match[1], 10) : 0;
+}
+
+function parseSlugDate(articleUrl) {
+  if (!articleUrl) return null;
+  const articleId = extractArticleIdFromUrl(articleUrl);
+  // Định dạng slug đặc trưng của TTN: /7802-1101122602 => prefix(2) + DD(2) + MM(2) + YY(2) + seq(2)
+  const match = String(articleUrl).match(/\/(\d+)-(?:\d{2})(\d{2})(\d{2})(\d{2})\d{2}(?:[/?#]|$)/);
+  if (!match) return null;
+
+  const id = parseInt(match[1], 10);
+  const day = parseInt(match[2], 10);
+  const month = parseInt(match[3], 10);
+  const year = 2000 + parseInt(match[4], 10);
+  return buildIsoDateAtNoonPlus7(year, month, day, id || articleId);
+}
 
 function formatRssDate(dateStr) {
   if (!dateStr) return 'Mới cập nhật';
+  const vnParsed = parseVietnameseDate(dateStr);
+  if (vnParsed) return vnParsed.dateStr;
   try {
     const d = new Date(dateStr);
     if (!isNaN(d.getTime())) {
@@ -97,225 +192,333 @@ function deduplicateArticles(items) {
   return uniqueItems;
 }
 
-// ─── 1. FETCH LIVE ANNOUNCEMENTS FROM RSS ─────────────────────────────────────
-async function fetchAnnouncementsFromRss() {
-  const items = [];
-  try {
-    const res = await axios.get(RSS_ANNOUNCEMENTS_URL, {
-      httpsAgent,
-      timeout: 8000,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-      }
-    });
+// ─── 1 & 2. FETCH LIVE ANNOUNCEMENTS & NEWS (RSS + HTML CATEGORY FALLBACK) ────
+async function mapWithConcurrency(list, concurrency, mapper) {
+  if (!Array.isArray(list) || list.length === 0) return [];
+  const results = new Array(list.length);
+  let cursor = 0;
 
-    const $ = cheerio.load(res.data, { xmlMode: true });
-
-    $('item').each((idx, el) => {
-      const title = $(el).find('title').text().trim();
-      const link = $(el).find('link').text().trim();
-      const pubDate = $(el).find('pubDate').text().trim();
-      const authorRaw = $(el).find('author').text().trim();
-      const category = $(el).find('category').text().trim() || 'Thông báo sinh viên';
-      const descHtml = $(el).find('description').text().trim();
-
-      let authorName = '';
-      const authorMatch = authorRaw.match(/\(([^)]+)\)/);
-      if (authorMatch) {
-        authorName = authorMatch[1].trim();
-      }
-
-      const $desc = cheerio.load(descHtml);
-      let img = $desc('img').attr('src') || '';
-      if (img && !img.startsWith('http')) {
-        img = `https://www.ttn.edu.vn${img.startsWith('/') ? '' : '/'}${img}`;
-      }
-      $desc('img').remove();
-
-      const attachments = [];
-      $desc('a').each((i, aEl) => {
-        const href = $desc(aEl).attr('href');
-        let text = $desc(aEl).text().trim() || 'Tài liệu đính kèm';
-        if (href) {
-          let fullHref = href;
-          if (fullHref.startsWith('/')) {
-            fullHref = 'https://www.ttn.edu.vn' + fullHref;
-          }
-          if (text.toUpperCase() === 'TẠI ĐÂY') {
-            text = fullHref.toLowerCase().includes('.pdf')
-              ? `Văn bản PDF đính kèm (${i + 1})`
-              : `Liên kết chi tiết (${i + 1})`;
-          }
-          attachments.push({
-            title: text,
-            url: fullHref,
-            isPdf: /\.pdf$/i.test(fullHref)
-          });
-        }
-      });
-
-      $desc('br').replaceWith('\n');
-      $desc('p').each((i, pEl) => {
-        $desc(pEl).append('\n\n');
-      });
-      $desc('div').each((i, dEl) => {
-        $desc(dEl).append('\n');
-      });
-
-      let cleanContent = $desc.text()
-        .replace(/\r\n/g, '\n')
-        .replace(/[ \t]+/g, ' ')
-        .replace(/\n +/g, '\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
-
-      const firstParagraph = cleanContent.split('\n\n')[0] || cleanContent;
-      const cleanSummary = firstParagraph.length > 200
-        ? firstParagraph.slice(0, 197) + '...'
-        : firstParagraph;
-
-      if (title) {
-        items.push({
-          id: `ann-${idx + 1}`,
-          guid: link || `ann-${title.slice(0, 50)}`,
-          type: 'announcement',
-          source: 'Website TTN.edu.vn',
-          sourceName: 'Cổng Thông báo sinh viên TTN',
-          badge: 'Thông báo SV',
-          badgeColor: '#0F172A',
-          title: title,
-          summary: cleanSummary || title,
-          content: cleanContent || title,
-          date: formatRssDate(pubDate),
-          rawDate: pubDate,
-          imageUrl: img || undefined,
-          link: link || 'https://www.ttn.edu.vn/index.php/svthongbao',
-          sender: authorName || 'Phòng Công tác Sinh viên',
-          author: authorName || 'Phòng Công tác Sinh viên',
-          category: category,
-          attachments: attachments
-        });
-      }
-    });
-  } catch (error) {
-    console.warn('Lỗi lấy RSS Thông báo:', error.message);
+  async function worker() {
+    while (cursor < list.length) {
+      const idx = cursor++;
+      results[idx] = await mapper(list[idx], idx);
+    }
   }
 
-  return deduplicateArticles(items);
+  const workerCount = Math.min(Math.max(1, concurrency), list.length);
+  await Promise.all(Array.from({ length: workerCount }, worker));
+  return results;
 }
 
-// ─── 2. FETCH LIVE NEWS FROM RSS ─────────────────────────────────────────────
-async function fetchNewsFromRss() {
+function extractFeedSummary(paragraphs, fallbackTitle, attachments = []) {
+  const meaningful = (paragraphs || []).find(
+    (p) =>
+      p &&
+      p.length > 15 &&
+      !/^(thông báo|quyết định|kế hoạch)\s*:?$/i.test(p.trim())
+  );
+  const firstParagraph = meaningful || (paragraphs && paragraphs[0]) || '';
+  if (firstParagraph) {
+    return firstParagraph.length > 200
+      ? firstParagraph.slice(0, 197) + '...'
+      : firstParagraph;
+  }
+  if (attachments.length > 0) {
+    return `${fallbackTitle} (Kèm ${attachments.length} tệp đính kèm)`;
+  }
+  return fallbackTitle;
+}
+
+function isValidRssXml(data) {
+  if (typeof data !== 'string') return false;
+  return /<(?:rss|feed|channel)\b/i.test(data) && /<(?:item|entry)\b/i.test(data);
+}
+
+function parseRssXmlItems(xmlData, config) {
   const items = [];
-  try {
-    const res = await axios.get(RSS_NEWS_URL, {
-      httpsAgent,
-      timeout: 8000,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-      }
-    });
+  const $ = cheerio.load(xmlData, { xmlMode: true });
 
-    const $ = cheerio.load(res.data, { xmlMode: true });
+  $('item').each((idx, el) => {
+    const title = $(el).find('title').text().trim();
+    const link = $(el).find('link').text().trim();
+    const pubDate = $(el).find('pubDate').text().trim();
+    const authorRaw = $(el).find('author').text().trim();
+    const category = $(el).find('category').text().trim() || config.defaultCategory;
+    const descHtml = $(el).find('description').text().trim();
 
-    $('item').each((idx, el) => {
-      const title = $(el).find('title').text().trim();
-      const link = $(el).find('link').text().trim();
-      const pubDate = $(el).find('pubDate').text().trim();
-      const authorRaw = $(el).find('author').text().trim();
-      const category = $(el).find('category').text().trim() || 'Tin tức';
-      const descHtml = $(el).find('description').text().trim();
+    let authorName = '';
+    const authorMatch = authorRaw.match(/\(([^)]+)\)/);
+    if (authorMatch) {
+      authorName = authorMatch[1].trim();
+    }
 
-      let authorName = '';
-      const authorMatch = authorRaw.match(/\(([^)]+)\)/);
-      if (authorMatch) {
-        authorName = authorMatch[1].trim();
-      }
+    const $desc = cheerio.load(descHtml);
+    let img = $desc('img').attr('src') || '';
+    if (img) {
+      img = normalizeTtnUrl(img);
+    }
+    $desc('img').remove();
 
-      const $desc = cheerio.load(descHtml);
-      let img = $desc('img').attr('src') || '';
-      if (img && !img.startsWith('http')) {
-        img = `https://www.ttn.edu.vn${img.startsWith('/') ? '' : '/'}${img}`;
-      }
-      $desc('img').remove();
-
-      const attachments = [];
-      $desc('a').each((i, aEl) => {
-        const href = $desc(aEl).attr('href');
-        let text = $desc(aEl).text().trim() || 'Liên kết chi tiết';
-        if (href) {
-          let fullHref = href;
-          if (fullHref.startsWith('/')) {
-            fullHref = 'https://www.ttn.edu.vn' + fullHref;
-          }
-          attachments.push({
-            title: text,
-            url: fullHref,
-            isPdf: /\.pdf$/i.test(fullHref)
-          });
+    const attachments = [];
+    $desc('a').each((i, aEl) => {
+      const href = $desc(aEl).attr('href');
+      let text = $desc(aEl).text().trim() || config.defaultAttachmentLabel;
+      if (href) {
+        const fullHref = normalizeTtnUrl(href);
+        if (text.toUpperCase() === 'TẠI ĐÂY') {
+          text = fullHref.toLowerCase().includes('.pdf')
+            ? `Văn bản PDF đính kèm (${i + 1})`
+            : `Liên kết chi tiết (${i + 1})`;
         }
-      });
-
-      $desc('br').replaceWith('\n');
-      $desc('p').each((i, pEl) => {
-        $desc(pEl).append('\n\n');
-      });
-      $desc('div').each((i, dEl) => {
-        $desc(dEl).append('\n');
-      });
-
-      let cleanContent = $desc.text()
-        .replace(/\r\n/g, '\n')
-        .replace(/[ \t]+/g, ' ')
-        .replace(/\n +/g, '\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
-
-      const firstParagraph = cleanContent.split('\n\n')[0] || cleanContent;
-      const cleanSummary = firstParagraph.length > 200
-        ? firstParagraph.slice(0, 197) + '...'
-        : firstParagraph;
-
-      if (title) {
-        items.push({
-          id: `news-${idx + 1}`,
-          guid: link || `news-${title.slice(0, 50)}`,
-          type: 'news',
-          source: 'Website TTN.edu.vn',
-          sourceName: 'Cổng Tin tức TTN.edu.vn',
-          badge: 'Tin hoạt động',
-          badgeColor: '#2563EB',
-          title: title,
-          summary: cleanSummary || title,
-          content: cleanContent || title,
-          date: formatRssDate(pubDate),
-          rawDate: pubDate,
-          imageUrl: img || undefined,
-          link: link || 'https://www.ttn.edu.vn/index.php/mthongbao/tintuc',
-          sender: authorName || 'Ban Biên tập TTN',
-          author: authorName || 'Ban Biên tập TTN',
-          category: category,
-          attachments: attachments
+        attachments.push({
+          title: text,
+          url: fullHref,
+          isPdf: /\.pdf$/i.test(fullHref)
         });
       }
     });
 
-    // Tự động cào ảnh gốc từ trang chi tiết cho các bài RSS thiếu thẻ <img> trong description
-    for (const item of items) {
-      if (!item.imageUrl && item.link && item.link.startsWith('http')) {
-        try {
-          const detail = await fetchFullArticleDetail(item.link);
-          if (detail && detail.images && detail.images.length > 0) {
-            item.imageUrl = detail.images[0];
-          }
-        } catch (_) {}
-      }
+    $desc('br').replaceWith('\n');
+    $desc('p').each((i, pEl) => {
+      $desc(pEl).append('\n\n');
+    });
+    $desc('div').each((i, dEl) => {
+      $desc(dEl).append('\n');
+    });
+
+    const cleanContent = $desc
+      .text()
+      .replace(/\r\n/g, '\n')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n +/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
+    const firstParagraph = cleanContent.split('\n\n')[0] || cleanContent;
+    const cleanSummary = firstParagraph.length > 200
+      ? firstParagraph.slice(0, 197) + '...'
+      : firstParagraph;
+
+    if (title) {
+      const resolvedLink = link || config.fallbackLink;
+      const slugDate = !pubDate ? parseSlugDate(resolvedLink) : null;
+      items.push({
+        id: `${config.idPrefix}-${idx + 1}`,
+        guid: (resolvedLink || `${config.idPrefix}-${title.slice(0, 50)}`).slice(0, 255),
+        type: config.type,
+        source: 'Website TTN.edu.vn',
+        sourceName: config.sourceName,
+        badge: config.badge,
+        badgeColor: config.badgeColor,
+        title: title.slice(0, 500),
+        summary: cleanSummary || title,
+        content: cleanContent || title,
+        date: pubDate ? formatRssDate(pubDate) : (slugDate?.dateStr || 'Mới cập nhật'),
+        rawDate: pubDate || slugDate?.rawDate || '',
+        imageUrl: img ? img.slice(0, 500) : undefined,
+        link: resolvedLink.slice(0, 500),
+        sender: authorName || config.defaultAuthor,
+        author: authorName || config.defaultAuthor,
+        category: category,
+        attachments: attachments
+      });
     }
-  } catch (error) {
-    console.warn('Lỗi lấy RSS Tin tức:', error.message);
+  });
+
+  return items;
+}
+
+function parseHtmlCategoryItems(htmlData, config) {
+  const $ = cheerio.load(htmlData);
+  const rows = $('table.category tbody tr');
+  const candidates = [];
+
+  if (rows.length > 0) {
+    rows.each((_, tr) => {
+      const linkEl = $(tr).find('td.list-title a').first().length
+        ? $(tr).find('td.list-title a').first()
+        : $(tr).find('a[href]').first();
+      const title = linkEl.text().replace(/\s+/g, ' ').trim();
+      const href = linkEl.attr('href') || '';
+      if (title && href) {
+        candidates.push({ title, link: normalizeTtnUrl(href) });
+      }
+    });
+  } else {
+    $('.blog .item a, .items-row a[href*="/index.php/"], .cat-list-row0 a, .cat-list-row1 a').each((_, aEl) => {
+      const title = $(aEl).text().replace(/\s+/g, ' ').trim();
+      const href = $(aEl).attr('href') || '';
+      if (title.length > 10 && href && /\/\d+/.test(href)) {
+        candidates.push({ title, link: normalizeTtnUrl(href) });
+      }
+    });
   }
 
-  return deduplicateArticles(items);
+  return deduplicateArticles(candidates)
+    .slice(0, MAX_HTML_ITEMS)
+    .map((entry, idx) => {
+      const slugDate = parseSlugDate(entry.link);
+      return {
+        id: `${config.idPrefix}-${idx + 1}`,
+        guid: entry.link.slice(0, 255),
+        type: config.type,
+        source: 'Website TTN.edu.vn',
+        sourceName: config.sourceName,
+        badge: config.badge,
+        badgeColor: config.badgeColor,
+        title: entry.title.slice(0, 500),
+        summary: entry.title,
+        content: entry.title,
+        date: slugDate ? slugDate.dateStr : 'Mới cập nhật',
+        rawDate: slugDate ? slugDate.rawDate : '',
+        imageUrl: undefined,
+        link: entry.link.slice(0, 500),
+        sender: config.defaultAuthor,
+        author: config.defaultAuthor,
+        category: config.defaultCategory,
+        attachments: [],
+        _needsDetailEnrich: true
+      };
+    });
+}
+
+async function enrichItemsWithDetail(items) {
+  return mapWithConcurrency(items, DETAIL_FETCH_CONCURRENCY, async (item) => {
+    const needsEnrich = item._needsDetailEnrich || !item.imageUrl;
+    if (!needsEnrich || !item.link || !item.link.startsWith('http')) {
+      delete item._needsDetailEnrich;
+      return item;
+    }
+
+    try {
+      const detail = await fetchFullArticleDetail(item.link);
+      if (detail) {
+        if (!item.imageUrl && detail.images && detail.images.length > 0) {
+          item.imageUrl = detail.images[0].slice(0, 500);
+        }
+        if (item._needsDetailEnrich) {
+          if (detail.attachments && detail.attachments.length > 0) {
+            item.attachments = detail.attachments;
+          }
+          if (detail.fullContent) {
+            item.content = detail.fullContent;
+          }
+          item.summary = extractFeedSummary(detail.paragraphs, item.title, item.attachments);
+          if (detail.publishedDate && detail.rawDate) {
+            const slugDate = parseSlugDate(item.link);
+            // Giữ tie-breaker theo article ID nếu cùng ngày để sắp xếp ổn định
+            item.date = detail.publishedDate;
+            item.rawDate =
+              slugDate && slugDate.dateStr === detail.publishedDate
+                ? slugDate.rawDate
+                : detail.rawDate;
+          }
+          if (detail.author) {
+            item.author = detail.author;
+            item.sender = detail.author;
+          }
+        }
+      }
+    } catch (_) {
+      // Giữ nguyên thông tin cơ bản nếu trang chi tiết lỗi tạm thời
+    }
+
+    delete item._needsDetailEnrich;
+    return item;
+  });
+}
+
+async function fetchSourceItems(config) {
+  let lastError = null;
+  let rssStatus = null;
+
+  // 1. Thử lấy RSS trước (không throw 404 vì TTN có thể tắt endpoint ?format=feed)
+  if (config.rssUrl) {
+    try {
+      const rssRes = await axios.get(config.rssUrl, {
+        httpsAgent,
+        timeout: 6000,
+        validateStatus: () => true,
+        headers: REQUEST_HEADERS
+      });
+      rssStatus = rssRes.status;
+      if (rssRes.status === 200 && isValidRssXml(rssRes.data)) {
+        const xmlItems = parseRssXmlItems(rssRes.data, config);
+        if (xmlItems.length > 0) {
+          const enriched = await enrichItemsWithDetail(xmlItems);
+          return deduplicateArticles(enriched);
+        }
+      }
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  // 2. Fallback sang cào trực tiếp trang danh mục HTML chính thức của TTN
+  for (const htmlUrl of config.htmlUrls) {
+    try {
+      const htmlRes = await axios.get(htmlUrl, {
+        httpsAgent,
+        timeout: 9000,
+        headers: {
+          ...REQUEST_HEADERS,
+          Referer: `${TTN_BASE_URL}/`
+        }
+      });
+
+      const htmlItems = parseHtmlCategoryItems(htmlRes.data, config);
+      if (htmlItems.length > 0) {
+        const enriched = await enrichItemsWithDetail(htmlItems);
+        return deduplicateArticles(enriched);
+      }
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  if (lastError || (rssStatus && rssStatus !== 200)) {
+    const detail = lastError ? lastError.message : `RSS HTTP ${rssStatus}`;
+    console.warn(`Lỗi lấy ${config.label}: ${detail}`);
+  }
+  return [];
+}
+
+const ANNOUNCEMENTS_SOURCE_CONFIG = {
+  type: 'announcement',
+  idPrefix: 'ann',
+  label: 'RSS/HTML Thông báo',
+  rssUrl: RSS_ANNOUNCEMENTS_URL,
+  htmlUrls: HTML_ANNOUNCEMENTS_URLS,
+  sourceName: 'Cổng Thông báo sinh viên TTN',
+  badge: 'Thông báo SV',
+  badgeColor: '#0F172A',
+  defaultAuthor: 'Phòng Công tác Sinh viên',
+  defaultCategory: 'Thông báo sinh viên',
+  defaultAttachmentLabel: 'Tài liệu đính kèm',
+  fallbackLink: 'https://www.ttn.edu.vn/index.php/svthongbao'
+};
+
+const NEWS_SOURCE_CONFIG = {
+  type: 'news',
+  idPrefix: 'news',
+  label: 'RSS/HTML Tin tức',
+  rssUrl: RSS_NEWS_URL,
+  htmlUrls: HTML_NEWS_URLS,
+  sourceName: 'Cổng Tin tức TTN.edu.vn',
+  badge: 'Tin hoạt động',
+  badgeColor: '#2563EB',
+  defaultAuthor: 'Ban Biên tập TTN',
+  defaultCategory: 'Tin tức',
+  defaultAttachmentLabel: 'Liên kết chi tiết',
+  fallbackLink: 'https://www.ttn.edu.vn/index.php/mthongbao/tintuc'
+};
+
+async function fetchAnnouncementsFromRss() {
+  return fetchSourceItems(ANNOUNCEMENTS_SOURCE_CONFIG);
+}
+
+async function fetchNewsFromRss() {
+  return fetchSourceItems(NEWS_SOURCE_CONFIG);
 }
 
 // ─── 3. LƯU BỘ ĐỆM VÀO MYSQL (news_cache) ───────────────────────────────────
@@ -542,6 +745,16 @@ async function fetchFullArticleDetail(articleUrl) {
     const container = $('.item-page').length ? $('.item-page') : $('article').length ? $('article') : $('.contentpaneopen');
     if (!container.length) return null;
 
+    const articleId = extractArticleIdFromUrl(articleUrl);
+    const rawCreateText = container.find('.create, .published, time, [itemprop="datePublished"]').first().text().trim()
+      || container.find('time').first().attr('datetime')
+      || '';
+    const parsedCreateDate = parseVietnameseDate(rawCreateText, articleId);
+    const rawAuthorText = container.find('.createdby, [itemprop="author"]').first().text()
+      .replace(/^(?:được viết bởi|tác giả)\s*:?\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
     const contentBlocks = [];
     const images = [];
     const paragraphs = [];
@@ -666,7 +879,10 @@ async function fetchFullArticleDetail(articleUrl) {
       paragraphs,
       contentBlocks,
       attachments,
-      fullContent: paragraphs.join('\n\n')
+      fullContent: paragraphs.join('\n\n'),
+      publishedDate: parsedCreateDate ? parsedCreateDate.dateStr : undefined,
+      rawDate: parsedCreateDate ? parsedCreateDate.rawDate : undefined,
+      author: rawAuthorText || undefined
     };
   } catch (err) {
     console.warn('Lỗi cào chi tiết bài viết:', err.message);

@@ -1,3 +1,20 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --color-brand-50: #EFF6FF;
+  --color-brand-100: #DBEAFE;
+  --color-brand-200: #BFDBFE;
+  --color-brand-300: #93C5FD;
+  --color-brand-400: #60A5FA;
+  --color-brand-500: #3B82F6;
+  --color-brand-600: #2563EB;
+  --color-brand-700: #1D4ED8;
+  --color-brand-800: #1E40AF;
+  --color-brand-900: #1E3A8A;
+  --color-brand-950: #172554;
+}
+
 /* ==========================================================================
    Admin Portal Stylesheet - Truong Dai Hoc Tay Nguyen
    SaaS Modern Dashboard Template Style (Apex / Adminto / Sneat Aesthetic)
@@ -12,7 +29,7 @@
   --brand-700: #1D4ED8;
   --brand-800: #1E40AF;
   --brand-900: #1E3A8A;
-  
+
   --sidebar-width: 260px;
   --sidebar-collapsed-width: 76px;
   --topbar-height: 70px;
@@ -55,7 +72,6 @@ body {
   overflow-x: hidden;
 }
 
-/* 1. Standard Vertical Sidebar */
 .app-sidebar {
   width: var(--sidebar-width);
   background: #FFFFFF;
@@ -70,7 +86,6 @@ body {
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* 2. Detached Sidebar Mode */
 .app-layout.mode-detached {
   padding: 1rem;
   gap: 1rem;
@@ -97,7 +112,6 @@ body {
   box-shadow: 0 4px 15px -3px rgba(15, 23, 42, 0.04);
 }
 
-/* Main Content Area */
 .app-main-content {
   flex: 1;
   display: flex;
@@ -107,7 +121,6 @@ body {
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Mobile Sidebar Drawer */
 @media (max-width: 1024px) {
   .app-sidebar {
     transform: translateX(-100%);
@@ -124,7 +137,6 @@ body {
   }
 }
 
-/* Overlay for Mobile Drawer */
 #mobileSidebarOverlay {
   position: fixed;
   inset: 0;
@@ -200,7 +212,7 @@ body {
 }
 
 /* ==========================================================================
-   KPI CARDS WITH RING INDICATOR (Matching Apex Template)
+   KPI CARDS & TABLES
    ========================================================================== */
 
 .kpi-card {
@@ -219,19 +231,6 @@ body {
   box-shadow: 0 10px 20px -5px rgba(15, 23, 42, 0.06);
   border-color: #CBD5E1;
 }
-
-.kpi-ring {
-  width: 44px;
-  height: 44px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* ==========================================================================
-   DATA TABLES & BADGES
-   ========================================================================== */
 
 .admin-table th {
   letter-spacing: 0.05em;
@@ -277,20 +276,8 @@ body {
   border: 1px solid #FDE68A;
 }
 
-.badge-sos-active {
-  background-color: #FEE2E2;
-  color: #B91C1C;
-  border: 1px solid #FECACA;
-}
-
-.badge-sos-resolved {
-  background-color: #ECFDF5;
-  color: #047857;
-  border: 1px solid #A7F3D0;
-}
-
 /* ==========================================================================
-   SCROLLBAR & UTILITIES
+   SCROLLBAR, ANIMATIONS, TOASTS & MODALS
    ========================================================================== */
 
 .custom-scroll::-webkit-scrollbar {
@@ -309,15 +296,25 @@ body {
   background: #94A3B8;
 }
 
-/* Animations */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes pulseRed {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
-  50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+  }
 }
 
 .animate-fade-in {
@@ -328,7 +325,6 @@ body {
   animation: pulseRed 2s infinite;
 }
 
-/* Toast Container */
 #toastContainer {
   position: fixed;
   top: 1.25rem;
@@ -366,38 +362,18 @@ body {
 
 #loginView {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 9999;
+  z-index: 50;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   background: #0B1120;
   background: radial-gradient(circle at 15% 20%, rgba(30, 58, 138, 0.45) 0%, transparent 45%),
-              radial-gradient(circle at 85% 80%, rgba(37, 99, 235, 0.35) 0%, transparent 45%),
-              radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.95) 0%, #060913 100%);
-}
-
-#loginView.hidden {
-  display: none !important;
-}
-
-body:has(#loginView:not(.hidden)) {
-  overflow: hidden !important;
-  background-color: #0B1120 !important;
-}
-
-.login-glass-card {
-  background: rgba(255, 255, 255, 0.98);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5);
+    radial-gradient(circle at 85% 80%, rgba(37, 99, 235, 0.35) 0%, transparent 45%),
+    radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.95) 0%, #060913 100%);
 }
 
 .login-hero-glow {
@@ -408,7 +384,7 @@ body:has(#loginView:not(.hidden)) {
 }
 
 /* ==========================================================================
-   SOS REALTIME BEACON MARKER (Hiệu ứng chớp đỏ khẩn cấp trong khuôn viên)
+   SOS REALTIME BEACON MARKER
    ========================================================================== */
 
 @keyframes sosBeaconPulse {
@@ -426,7 +402,8 @@ body:has(#loginView:not(.hidden)) {
 }
 
 @keyframes sosBeaconFlash {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(1);
     background-color: #DC2626;
     box-shadow: 0 0 10px 3px rgba(220, 38, 38, 0.85);
@@ -508,6 +485,3 @@ body:has(#loginView:not(.hidden)) {
   background: transparent !important;
   border: none !important;
 }
-
-
-

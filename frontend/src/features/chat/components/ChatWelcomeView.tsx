@@ -10,9 +10,9 @@ import { WelcomeCategory } from "../types";
 
 export const WELCOME_CATEGORIES: WelcomeCategory[] = [
   {
-    title: "Học tập & Đào tạo",
+    title: "Tin tức & Học tập",
     icon: "book-open",
-    questions: ["Lịch học hôm nay của mình", "Điểm GPA của mình thế nào", "Quy chế thang điểm 4"],
+    questions: ["Tin tức mới nhất của trường", "Thông báo sinh viên mới nhất", "Lịch học hôm nay của mình", "Điểm GPA của mình thế nào"],
   },
   {
     title: "Khuôn viên & Bản đồ",

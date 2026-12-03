@@ -17,11 +17,37 @@ export interface ChatAction {
   target_id: string | null;
 }
 
+export interface ChatArticleAttachment {
+  title: string;
+  url: string;
+  size?: string;
+  isPdf?: boolean;
+}
+
+export interface ChatArticleCard {
+  id: string | number;
+  guid?: string;
+  type: "news" | "announcement";
+  badge?: string;
+  title: string;
+  summary?: string;
+  content?: string;
+  date?: string;
+  sender?: string;
+  author?: string;
+  category?: string;
+  sourceName?: string;
+  imageUrl?: string;
+  link: string;
+  attachments?: ChatArticleAttachment[];
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   intent?: string;
+  article?: ChatArticleCard;
   action?: ChatAction;
   suggested_questions?: string[];
   engine?: string;
@@ -53,18 +79,32 @@ export interface StudentChatContext {
   };
   recentGrades?: {
     name?: string;
+    ten_hp?: string;
     course?: string;
+    so_tin_chi?: number;
+    diem_dbp?: number | null;
+    diem_thi1?: number | null;
+    diem_thi2?: number | null;
     grade10?: number;
+    diem_hp?: number | null;
     total?: number;
     gradeLetter?: string;
+    diem_chu?: string;
     letter?: string;
+    hoc_ky?: string;
+    hoc_phi?: string;
   }[];
+  goalTarget?: {
+    targetGpa?: number;
+    remainingNewCredits?: number;
+  };
 }
 
 export interface ChatbotResponse {
   success: boolean;
   intent?: string;
   reply: string;
+  article?: ChatArticleCard;
   action?: ChatAction;
   suggested_questions?: string[];
   engine?: string;

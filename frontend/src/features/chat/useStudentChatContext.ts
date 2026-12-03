@@ -22,6 +22,7 @@ export function useStudentChatContext() {
         let todayClasses: any[] = [];
         let gpaSummary: any = undefined;
         let recentGrades: any[] = [];
+        let goalTarget: { targetGpa?: number; remainingNewCredits?: number } | undefined = undefined;
 
         if (isRealAccount) {
           const scheduleCache = await readLocalCache<any>(`@offline_schedule_${mssv}`);
@@ -41,9 +42,22 @@ export function useStudentChatContext() {
               };
             }
             if (Array.isArray(gradesCache.data.data)) {
-              recentGrades = gradesCache.data.data.slice(0, 10);
+              recentGrades = gradesCache.data.data.slice(0, 20);
             }
           }
+
+          try {
+            const savedGoal = await AsyncStorage.getItem(`@gpa_goal_${mssv}`);
+            if (savedGoal) {
+              const parsedGoal = JSON.parse(savedGoal);
+              if (parsedGoal && typeof parsedGoal.targetGpa === "number") {
+                goalTarget = {
+                  targetGpa: parsedGoal.targetGpa,
+                  remainingNewCredits: parsedGoal.remainingNewCredits,
+                };
+              }
+            }
+          } catch {}
         }
 
         setStudentContext({
@@ -53,6 +67,7 @@ export function useStudentChatContext() {
           hasCheckedSchedule: isRealAccount,
           gpaSummary,
           recentGrades,
+          goalTarget,
         });
       } catch (err) {
         console.warn("Lỗi chuẩn bị ngữ cảnh RAG:", err);
