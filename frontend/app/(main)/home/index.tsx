@@ -7,6 +7,7 @@ import {
   StatusBar,
   Platform,
   Alert,
+  InteractionManager,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useRouter, useFocusEffect } from "expo-router";
@@ -27,6 +28,7 @@ import {
   getNewsImageUrl,
 } from "../../../src/services/api";
 import { saveGradesForWidget, saveScheduleForWidget } from "../../../src/services/widgetService";
+import { prewarmLeafletMap } from "../../../src/features/map/lazyLeaflet";
 
 import {
   StudentInfo,
@@ -61,11 +63,21 @@ export default function HomeScreen() {
   const { onScroll: onTabBarScroll, bottomPadding } = useTabBarScrollHandler();
   const topPadding = getHeaderTopPadding(insets.top, 14);
 
+  useEffect(() => {
+    const task = InteractionManager.runAfterInteractions(() => {
+      prewarmLeafletMap().catch((error) => {
+        console.warn("Không thể nạp trước tài nguyên bản đồ:", error);
+      });
+    });
+    return () => task.cancel();
+  }, []);
+
   const [student, setStudent] = useState<StudentInfo>({
     ho_ten: "Đang tải...",
     mssv: "",
   });
   const [nextClass, setNextClass] = useState<NextClassInfo | null>(null);
+  const scheduleCandidatesRef = useRef<any[]>([]);
   const [gpaSummary, setGpaSummary] = useState<GpaSummary | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
@@ -220,7 +232,19 @@ export default function HomeScreen() {
     // 2. Lịch học
     if (scheduleRes && scheduleRes.success) {
       let rawScheduleList: any[] = [];
-      if (Array.isArray(scheduleRes.schedules) && scheduleRes.schedules.length > 0) {
+      const availableWeeks = Array.isArray(scheduleRes.availableWeeks)
+        ? scheduleRes.availableWeeks
+        : [];
+      if (availableWeeks.length > 0) {
+        rawScheduleList = availableWeeks.flatMap((week: any) =>
+          Array.isArray(week.schedules)
+            ? week.schedules.map((schedule: any) => ({
+                ...schedule,
+                weekRange: schedule.weekRange || schedule.week_range || week.weekRange,
+              }))
+            : []
+        );
+      } else if (Array.isArray(scheduleRes.schedules) && scheduleRes.schedules.length > 0) {
         rawScheduleList = scheduleRes.schedules;
       } else if (scheduleRes.tables && scheduleRes.tables.length > 0) {
         const rows = scheduleRes.tables[0]?.rows || [];
@@ -240,52 +264,16 @@ export default function HomeScreen() {
         }
       }
 
-      // Nếu tuần hiện tại không còn môn học nào nhưng có tuần tới trong availableWeeks, lấy lịch tuần tới
-      if (rawScheduleList.length === 0 && Array.isArray(scheduleRes.availableWeeks)) {
-        const curIdx = scheduleRes.currentWeekIndex ?? 0;
-        const nextWeek = scheduleRes.availableWeeks.find((w: any) => w.index > curIdx && Array.isArray(w.schedules) && w.schedules.length > 0);
-        if (nextWeek && Array.isArray(nextWeek.schedules)) {
-          rawScheduleList = nextWeek.schedules;
-        }
-      }
-
-      let targetNextClass: NextClassInfo | null = null;
-      if (rawScheduleList.length > 0) {
-        targetNextClass = computeNextClass(rawScheduleList);
-      }
-
-      if (targetNextClass) {
-        setNextClass(targetNextClass);
-      } else if (scheduleRes.nextClass) {
-        const rawT = scheduleRes.nextClass.time || "";
-        const periodStr = rawT.startsWith("Tiết") ? rawT : (rawT ? `Tiết ${rawT}` : "Tiết 1-4");
-        setNextClass({
-          subject: scheduleRes.nextClass.subject || "Môn học",
-          room: scheduleRes.nextClass.room || "Khu giảng đường",
-          time: periodStr,
-          lecturer: scheduleRes.nextClass.lecturer,
-          dayText: scheduleRes.nextClass.dayText || "Ngày mai",
-          status: scheduleRes.nextClass.status || "NEXT_DAY",
-          statusLabel: scheduleRes.nextClass.statusLabel || "NGÀY MAI",
-          statusBadgeColor:
-            scheduleRes.nextClass.status === "IN_PROGRESS"
-              ? "#10B981"
-              : scheduleRes.nextClass.status === "UPCOMING_TODAY"
-                ? "#3B82F6"
-                : "#A855F7",
-          isOnline: Boolean(
-            scheduleRes.nextClass.isOnline ||
-            scheduleRes.nextClass.direction?.isOnline ||
-            (scheduleRes.nextClass.room || "").toUpperCase().includes("ONLINE")
-          ),
-          meetingUrl: scheduleRes.nextClass.direction?.meetingUrl,
-          meetingCode: scheduleRes.nextClass.direction?.meetingCode,
-          note: scheduleRes.nextClass.note,
-        });
-      } else {
-        // Nếu không có môn học nào hoặc lịch đã bị xóa, dọn sạch trạng thái
-        setNextClass(null);
-      }
+      const fallbackSchedule = availableWeeks.length === 0 && scheduleRes.nextClass
+        ? [{
+            ...scheduleRes.nextClass,
+            course: scheduleRes.nextClass.subject,
+            day: scheduleRes.nextClass.day || scheduleRes.nextClass.dayText,
+          }]
+        : [];
+      scheduleCandidatesRef.current = rawScheduleList.length > 0 ? rawScheduleList : fallbackSchedule;
+      const targetNextClass = computeNextClass(scheduleCandidatesRef.current);
+      setNextClass(targetNextClass);
 
       // Tự động đồng bộ Widget Lịch học hôm nay
       if (Array.isArray(scheduleRes.todaySchedule)) {
@@ -296,6 +284,7 @@ export default function HomeScreen() {
         saveScheduleForWidget([]).catch(() => {});
       }
     } else {
+      scheduleCandidatesRef.current = [];
       setNextClass(null);
     }
 
@@ -330,6 +319,13 @@ export default function HomeScreen() {
       setCachedAt(scheduleRes?.cachedAt || newsRes?.cachedAt || dashRes?.cachedAt || null);
     }
   };
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNextClass(computeNextClass(scheduleCandidatesRef.current));
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const loadData = async () => {
     try {

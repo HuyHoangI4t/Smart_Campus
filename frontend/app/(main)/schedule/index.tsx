@@ -603,12 +603,11 @@ export default function ScheduleScreen() {
 
   // Tự động nạp lịch học hôm nay vào Widget Android
   useEffect(() => {
-    if (scheduleList && scheduleList.length > 0) {
-      const todayNum = getTodayDayNum();
-      const todayClasses = scheduleList.filter((s) => s.dayNum === todayNum);
-      saveScheduleForWidget(todayClasses).catch(() => {});
-    }
-  }, [scheduleList]);
+    if (selectedWeekIndex !== currentWeekIndex) return;
+    const todayNum = getTodayDayNum();
+    const todayClasses = scheduleList.filter((s) => s.dayNum === todayNum);
+    saveScheduleForWidget(todayClasses).catch(() => {});
+  }, [scheduleList, selectedWeekIndex, currentWeekIndex]);
 
   const onRefresh = async () => {
     setRefreshing(true);

@@ -117,10 +117,10 @@ export function NotificationsPage({ isActive, refreshSignal, onDataChanged }) {
   if (!isActive) return null;
 
   return (
-    <section id="tab-notifications" className="space-y-6 animate-fade-in">
+    <section id="tab-notifications" className="admin-feature-page notification-page notification-layout animate-fade-in">
       {/* Notification Creator Form */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div className="flex items-center gap-2 mb-4">
+      <div className="notification-composer bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+        <div className="feature-panel-heading flex items-center gap-2 mb-4">
           <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
             <Send className="w-4 h-4" />
           </div>
@@ -218,9 +218,12 @@ export function NotificationsPage({ isActive, refreshSignal, onDataChanged }) {
       </div>
 
       {/* History Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-          <h4 className="font-bold text-sm text-slate-800">Lịch Sử Thông Báo Đã Đăng</h4>
+      <div className="notification-history data-panel bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="data-panel-heading">
+          <div>
+            <h2>Lịch sử thông báo</h2>
+            <p>Các nội dung đã phát hành đến ứng dụng sinh viên</p>
+          </div>
           <span id="notifCountLabel" className="text-xs text-slate-500 font-medium">
             {loading ? 'Đang tải...' : `Tổng cộng: ${notifications.length} thông báo`}
           </span>

@@ -86,6 +86,7 @@ CREATE TABLE IF NOT EXISTS `student_schedules` (
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT `fk_sched_users` FOREIGN KEY (`mssv`) REFERENCES `users` (`mssv`) ON UPDATE CASCADE ON DELETE CASCADE,
   INDEX `idx_sched_mssv` (`mssv`),
+  INDEX `idx_sched_mssv_custom` (`mssv`, `is_custom`),
   INDEX `idx_sched_hocky` (`hoc_ky`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

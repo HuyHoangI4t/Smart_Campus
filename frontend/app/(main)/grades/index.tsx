@@ -318,18 +318,49 @@ export default function GradesScreen() {
   // Tự động nạp điểm số vào Widget Android khi có dữ liệu điểm
   useEffect(() => {
     if (isLoggedIn && (Number(totalCredits) > 0 || Number(gpa4) > 0)) {
+      const allStats = semesterStats["Tất cả"];
+      const widgetGpa4 = String(allStats?.gpa4 ?? transcriptAnalysis.currentGpa4.toFixed(2));
+      const widgetGpa10 = String(allStats?.gpa10 ?? transcriptAnalysis.currentGpa10.toFixed(2));
+      const widgetCredits = Number(
+        allStats?.accumulatedCredits ?? transcriptAnalysis.accumulatedCredits
+      );
+      const latestGradedCourse = [...grades]
+        .reverse()
+        .find(
+          (course) =>
+            course.gradeLetter !== "X" &&
+            (course.grade10 > 0 || ["A", "B", "C", "D", "F"].includes(course.gradeLetter))
+        );
       saveGradesForWidget(
         {
-          gpa4,
-          gpa10,
-          totalCredits: Number(totalCredits),
-          rank: academicRank.label,
-          rankColor: academicRank.color,
+          gpa4: widgetGpa4,
+          gpa10: widgetGpa10,
+          totalCredits: widgetCredits,
+          programCredits: getDefaultProgramCredits(
+            transcriptAnalysis.accumulatedCredits,
+            transcriptAnalysis.inProgressCredits
+          ),
+          rank: getAcademicRank(Number(widgetGpa4)).label,
+          rankColor: getAcademicRank(Number(widgetGpa4)).color,
+          recentCourse: latestGradedCourse?.name,
+          recentGrade: latestGradedCourse
+            ? latestGradedCourse.gradeLetter || String(latestGradedCourse.grade10)
+            : "",
         },
         studentInfo
       ).catch(() => {});
     }
-  }, [gpa4, gpa10, totalCredits, academicRank, studentInfo, isLoggedIn]);
+  }, [
+    gpa4,
+    gpa10,
+    totalCredits,
+    academicRank,
+    studentInfo,
+    isLoggedIn,
+    grades,
+    semesterStats,
+    transcriptAnalysis,
+  ]);
 
   const getBadgeColor = (letter: string) => {
     const uc = (letter || "").toUpperCase().trim();

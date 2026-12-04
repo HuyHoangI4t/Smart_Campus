@@ -13,7 +13,10 @@ console.log('===================================================================
 
 const suites = [
   { name: '1. THỜI KHÓA BIỂU & TUẦN ĐỘNG', script: 'tests/schedule/run_all_tests.js' },
-  { name: '2. CÁC BẢN SỬA LỖI APK (SOS 50M, ĐIỂM THẬT, HỒ SƠ, MODAL)', script: 'tests/apk_fixes/run_apk_tests.js' }
+  { name: '2. CÁC BẢN SỬA LỖI APK (SOS 50M, ĐIỂM THẬT, HỒ SƠ, MODAL)', script: 'tests/apk_fixes/run_apk_tests.js' },
+  { name: '3. MAP LAZY STARTUP & ANDROID WIDGETS', script: 'tests/map/test_lazy_map_startup.js' },
+  { name: '4. WIDGET DATA', script: 'tests/widgets/test_widget_data.js' },
+  { name: '5. HOME NEXT CLASS', script: 'tests/home/test_home_next_class.js' }
 ];
 
 let allPassed = true;

@@ -87,6 +87,8 @@ export function UsersPage({ isActive, initialSearchQuery, refreshSignal, onDataC
       return true;
     });
   }, [users, searchQuery, roleFilter]);
+  const studentCount = users.filter((user) => user.role === 'sinh_vien' || !user.role).length;
+  const adminCount = users.length - studentCount;
 
   const handleDelete = (u) => {
     showConfirm(
@@ -108,9 +110,27 @@ export function UsersPage({ isActive, initialSearchQuery, refreshSignal, onDataC
   if (!isActive) return null;
 
   return (
-    <section id="tab-users" className="space-y-4 animate-fade-in">
+    <section id="tab-users" className="admin-feature-page users-page space-y-4 animate-fade-in">
+      <div className="page-metric-grid">
+        <div className="page-metric-card">
+          <span className="page-metric-label">Tổng tài khoản</span>
+          <strong>{users.length.toLocaleString()}</strong>
+          <span className="page-metric-caption">Tất cả tài khoản hệ thống</span>
+        </div>
+        <div className="page-metric-card page-metric-students">
+          <span className="page-metric-label">Sinh viên</span>
+          <strong>{studentCount.toLocaleString()}</strong>
+          <span className="page-metric-caption">Tài khoản người học</span>
+        </div>
+        <div className="page-metric-card page-metric-admins">
+          <span className="page-metric-label">Quản trị viên</span>
+          <strong>{adminCount.toLocaleString()}</strong>
+          <span className="page-metric-caption">Cán bộ quản lý hệ thống</span>
+        </div>
+      </div>
+
       {/* Control Header */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="users-toolbar bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-1 items-center gap-2 max-w-lg">
           <div className="relative flex-1">
             <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
@@ -159,7 +179,14 @@ export function UsersPage({ isActive, initialSearchQuery, refreshSignal, onDataC
       </div>
 
       {/* Table Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="data-panel bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="data-panel-heading">
+          <div>
+            <h2>Danh sách tài khoản</h2>
+            <p>Thông tin hồ sơ và quyền truy cập</p>
+          </div>
+          <span className="data-panel-count">{filteredUsers.length} kết quả</span>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left admin-table">
             <thead>

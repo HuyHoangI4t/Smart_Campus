@@ -1889,9 +1889,19 @@ ${LEAFLET_JS}
     function handleRNMessage(raw) {
       try {
         var msg = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (Array.isArray(msg)) {
+          msg.forEach(handleRNMessage);
+          return;
+        }
         if (!msg || !msg.type) return;
 
         switch (msg.type) {
+          case 'BATCH':
+            if (Array.isArray(msg.messages)) {
+              msg.messages.forEach(handleRNMessage);
+            }
+            break;
+
           case 'FOCUS_LOCATION':
             if (msg.id) {
               setActiveMarker(msg.id);

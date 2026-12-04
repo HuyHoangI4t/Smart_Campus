@@ -41,6 +41,18 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
   const lastHeadingTimeRef = useRef<number>(0);
   const lastPositionTimeRef = useRef<number>(0);
 
+  const updateUserLocationState = useCallback((coords: UserCoords) => {
+    setUserLocation((current) => {
+      if (!current) return coords;
+      const latitudeMeters = (coords.latitude - current.latitude) * 111000;
+      const longitudeMeters =
+        (coords.longitude - current.longitude) *
+        111000 *
+        Math.cos((current.latitude * Math.PI) / 180);
+      return Math.hypot(latitudeMeters, longitudeMeters) >= 8 ? coords : current;
+    });
+  }, []);
+
   // Dọn dẹp an toàn watcher vị trí
   const stopPositionWatch = useCallback(() => {
     if (positionSubscriptionRef.current) {
@@ -105,7 +117,7 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
           const freshCoords = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
           const acc = loc.coords.accuracy || 5;
 
-          setUserLocation(freshCoords);
+          updateUserLocationState(freshCoords);
           setCurrentLocationName("GPS thực tế");
           // Gửi cờ isRefined = true để Leaflet làm mượt vị trí
           onLocationUpdated?.(freshCoords, acc, false);
@@ -123,7 +135,7 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
     } catch {
       // Bỏ qua lỗi
     }
-  }, [onLocationUpdated]);
+  }, [onLocationUpdated, updateUserLocationState]);
 
   // CHIẾN LƯỢC ĐỊNH VỊ LAI (HYBRID LOCATION STRATEGY - GOOGLE MAPS STYLE):
   // 1. Phản hồi tức thì (<100ms): Đọc ngay vị trí cache (Last Known Location) hoặc vị trí mạng (Balanced/Low qua Wi-Fi/Cell)
@@ -170,7 +182,7 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
           const lastLoc = await Location.getLastKnownPositionAsync({ maxAge: 120000 });
           if (isTabFocusedRef.current && isMountedRef.current && lastLoc && lastLoc.coords) {
             instantCoords = { latitude: lastLoc.coords.latitude, longitude: lastLoc.coords.longitude };
-            setUserLocation(instantCoords);
+            updateUserLocationState(instantCoords);
             setCurrentLocationName("Vị trí ước lượng");
             onLocationUpdated?.(instantCoords, lastLoc.coords.accuracy || 35, centerOnUser);
           }
@@ -188,7 +200,7 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
             const quickLoc = (await Promise.race([quickPromise, quickTimeout])) as Location.LocationObject | null;
             if (isTabFocusedRef.current && isMountedRef.current && quickLoc && quickLoc.coords) {
               instantCoords = { latitude: quickLoc.coords.latitude, longitude: quickLoc.coords.longitude };
-              setUserLocation(instantCoords);
+              updateUserLocationState(instantCoords);
               setCurrentLocationName("Vị trí mạng");
               onLocationUpdated?.(instantCoords, quickLoc.coords.accuracy || 25, centerOnUser);
             }
@@ -209,7 +221,7 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
           .then((freshLoc) => {
             if (isTabFocusedRef.current && isMountedRef.current && freshLoc && freshLoc.coords) {
               const freshCoords = { latitude: freshLoc.coords.latitude, longitude: freshLoc.coords.longitude };
-              setUserLocation(freshCoords);
+              updateUserLocationState(freshCoords);
               setCurrentLocationName("GPS thực tế");
               // Tinh chỉnh cập nhật lại tọa độ chính xác cao vào bản đồ (êm dịu, không giật màn hình)
               onLocationUpdated?.(freshCoords, freshLoc.coords.accuracy || 5, false);
@@ -247,7 +259,7 @@ export function useMapGps(options: UseMapGpsOptions = {}) {
       }
       return instantCoords;
     },
-    [onLocationUpdated, startPositionWatch]
+    [onLocationUpdated, startPositionWatch, updateUserLocationState]
   );
 
   // Chọn vị trí mẫu

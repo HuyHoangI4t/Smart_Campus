@@ -94,14 +94,13 @@ export function LoginView() {
                 SmartCampus Control Center v2.5
               </span>
               <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight">
-                Quản Trị Khuôn Viên Số <br />
+                Vận hành số
                 <span className="text-transparent bg-clip-text bg-linear-to-r from-blue-400 via-sky-300 to-teal-300">
-                  Thời Gian Thực &amp; Thông Minh
+                  Smart Campus
                 </span>
               </h1>
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-lg">
-                Hệ thống giám sát toàn diện dữ liệu sinh viên, bản đồ số định vị khuôn viên GPS, tiếp
-                nhận xử lý phản ánh và kích hoạt cứu trợ khẩn cấp SOS tức thì.
+                Quản lý sinh viên, bản đồ, phản ánh và hỗ trợ SOS trong một hệ thống.
               </p>
             </div>
 

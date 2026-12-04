@@ -17,14 +17,12 @@ import {
   TrendingUp,
   TrendingDown,
   Activity,
-  Inbox,
-  CheckCircle2,
+  ArrowUpRight,
 } from 'lucide-react';
 import AdminAPI from '../../services/api';
 import { subscribeSocketEvent } from '../../services/socketService';
 import { useToast } from '../../context/ToastContext';
-import { formatDateTime } from '../../utils/formatters';
-import { StarRatingBadge } from '../../components/StarRatingBadge';
+import { RecentActivityPanels } from './components/RecentActivityPanels';
 
 export function DashboardPage({
   isActive,
@@ -145,7 +143,7 @@ export function DashboardPage({
             datasets: [
               {
                 data: [students, admins, feedback, sos],
-                backgroundColor: ['#2563EB', '#F59E0B', '#10B981', '#EF4444'],
+                backgroundColor: ['#132F73', '#F59E0B', '#10B981', '#EF4444'],
                 borderWidth: 3,
                 borderRadius: 6,
                 borderColor: '#FFFFFF',
@@ -219,8 +217,8 @@ export function DashboardPage({
               {
                 label: 'Lượt truy cập',
                 data: interactions,
-                backgroundColor: '#2563EB',
-                hoverBackgroundColor: '#1D4ED8',
+                backgroundColor: '#132F73',
+                hoverBackgroundColor: '#1E3E8F',
                 borderRadius: 6,
                 maxBarThickness: 24,
                 categoryPercentage: 0.7,
@@ -229,7 +227,7 @@ export function DashboardPage({
               {
                 label: 'Phản ánh sinh viên',
                 data: feedbackData,
-                backgroundColor: '#38BDF8',
+                backgroundColor: '#5B61F4',
                 hoverBackgroundColor: '#0284C7',
                 borderRadius: 6,
                 maxBarThickness: 24,
@@ -470,6 +468,7 @@ export function DashboardPage({
   const resolvedFbCount = Number(stats?.resolvedFeedback || 0);
   const sosCount = Number(stats?.totalSosAlerts || 0);
   const resolvedSosCount = Number(stats?.resolvedSosAlerts || 0);
+  const pendingSosCount = Math.max(0, sosCount - resolvedSosCount);
   const locCount = Number(stats?.totalLocations || 0);
 
   const totalDistItems = studentsCount + adminsCount + fbCount + sosCount;
@@ -512,23 +511,23 @@ export function DashboardPage({
   return (
     <section id="tab-dashboard" className="space-y-6 animate-fade-in">
       {/* Welcome Greeting Banner */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
+      <div className="admin-dashboard-hero bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="admin-dashboard-copy space-y-1">
+          <p className="admin-dashboard-eyebrow">SMART CAMPUS · ĐIỀU HÀNH HỆ THỐNG</p>
           <div className="flex items-center gap-2">
             <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-              Bảng Điều Khiển Trung Tâm
+              Tổng quan khuôn viên số
             </h2>
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
               Hệ Thống Thông Minh
             </span>
           </div>
-          <p className="text-xs text-slate-500">
-            Giám sát toàn diện người dùng, khuôn viên trường học, phản ánh sinh viên và cứu hộ SOS
-            theo thời gian thực.
+          <p className="admin-dashboard-description text-xs text-slate-500">
+            Theo dõi hoạt động toàn trường và truy cập nhanh đến các khu vực cần xử lý.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="admin-dashboard-actions flex items-center gap-2 flex-wrap">
           <div
             id="dashboardRealtimeBadge"
             className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold shadow-sm ${
@@ -578,8 +577,8 @@ export function DashboardPage({
       </div>
 
       {/* ROW 1: 6 KPI CARDS */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-        <div className="kpi-card">
+      <div className="dashboard-kpi-grid grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3 sm:gap-4">
+        <div className="kpi-card dashboard-kpi dashboard-kpi-users">
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
@@ -595,7 +594,7 @@ export function DashboardPage({
           <p className="text-[11px] text-slate-400 mt-1 truncate">Tất cả tài khoản hệ thống</p>
         </div>
 
-        <div className="kpi-card">
+        <div className="kpi-card dashboard-kpi dashboard-kpi-students">
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
               <GraduationCap className="w-5 h-5" />
@@ -611,9 +610,11 @@ export function DashboardPage({
           <p className="text-[11px] text-slate-400 mt-1 truncate">Sinh viên chính quy</p>
         </div>
 
-        <div
-          className="kpi-card cursor-pointer hover:border-emerald-300"
+        <button
+          type="button"
+          className="kpi-card dashboard-kpi dashboard-kpi-locations dashboard-kpi-action"
           onClick={() => onSwitchTab('locations')}
+          aria-label="Mở bản đồ và quản lý địa điểm trong khuôn viên"
         >
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
@@ -628,9 +629,9 @@ export function DashboardPage({
             {stats ? locCount.toLocaleString() : '--'}
           </h3>
           <p className="text-[11px] text-slate-400 mt-1 truncate">Giảng đường, ký túc xá</p>
-        </div>
+        </button>
 
-        <div className="kpi-card">
+        <div className="kpi-card dashboard-kpi dashboard-kpi-notifications">
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
               <Bell className="w-5 h-5" />
@@ -646,7 +647,7 @@ export function DashboardPage({
           <p className="text-[11px] text-slate-400 mt-1 truncate">Đã gửi tới sinh viên</p>
         </div>
 
-        <div className="kpi-card">
+        <div className="kpi-card dashboard-kpi dashboard-kpi-feedback">
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center shrink-0">
               <MessageSquare className="w-5 h-5" />
@@ -662,7 +663,7 @@ export function DashboardPage({
           <p className="text-[11px] text-slate-400 mt-1 truncate">Khiếu nại &amp; góp ý</p>
         </div>
 
-        <div className="kpi-card">
+        <div className="kpi-card dashboard-kpi dashboard-kpi-sos">
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
               <AlertTriangle className="w-5 h-5" />
@@ -678,6 +679,82 @@ export function DashboardPage({
           <p className="text-[11px] text-slate-400 mt-1 truncate">Sự cố khẩn cấp</p>
         </div>
       </div>
+
+      <section className="dashboard-functions" aria-labelledby="dashboardFunctionsTitle">
+        <div className="dashboard-section-heading">
+          <div>
+            <p className="dashboard-section-eyebrow">ĐIỀU HÀNH NHANH</p>
+            <h3 id="dashboardFunctionsTitle">Truy cập chức năng</h3>
+          </div>
+          <span>Chọn một khu vực để quản lý</span>
+        </div>
+        <div className="dashboard-function-grid">
+          <button
+            type="button"
+            className="admin-function-card"
+            onClick={() => onSwitchTab('users')}
+          >
+            <span className="admin-function-icon function-icon-users"><Users className="w-5 h-5" /></span>
+            <ArrowUpRight className="admin-function-arrow" />
+            <span className="admin-function-title">Tài khoản</span>
+            <span className="admin-function-meta">
+              {stats ? `${usersCount.toLocaleString()} người dùng` : 'Đang tải số liệu'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="admin-function-card"
+            onClick={() => onSwitchTab('locations')}
+          >
+            <span className="admin-function-icon function-icon-map"><MapPin className="w-5 h-5" /></span>
+            <ArrowUpRight className="admin-function-arrow" />
+            <span className="admin-function-title">Bản đồ khuôn viên</span>
+            <span className="admin-function-meta">
+              {stats ? `${locCount.toLocaleString()} địa điểm` : 'Đang tải số liệu'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="admin-function-card"
+            onClick={() => onSwitchTab('notifications')}
+          >
+            <span className="admin-function-icon function-icon-notifications"><Bell className="w-5 h-5" /></span>
+            <ArrowUpRight className="admin-function-arrow" />
+            <span className="admin-function-title">Thông báo</span>
+            <span className="admin-function-meta">
+              {stats ? `${notifsCount.toLocaleString()} bản tin` : 'Đang tải số liệu'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="admin-function-card"
+            onClick={() => onSwitchTab('feedback')}
+          >
+            <span className="admin-function-icon function-icon-feedback"><MessageSquare className="w-5 h-5" /></span>
+            <ArrowUpRight className="admin-function-arrow" />
+            <span className="admin-function-title">Phản ánh sinh viên</span>
+            <span className="admin-function-meta">
+              {stats ? `${fbCount.toLocaleString()} ý kiến` : 'Đang tải số liệu'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="admin-function-card admin-function-card-alert"
+            onClick={() => onSwitchTab('sos')}
+          >
+            <span className="admin-function-icon function-icon-sos"><AlertTriangle className="w-5 h-5" /></span>
+            <ArrowUpRight className="admin-function-arrow" />
+            <span className="admin-function-title">Trực ban SOS</span>
+            <span className="admin-function-meta">
+              {stats
+                ? pendingSosCount > 0
+                  ? `${pendingSosCount} cảnh báo cần xử lý`
+                  : 'Đang hoạt động'
+                : 'Đang tải số liệu'}
+            </span>
+          </button>
+        </div>
+      </section>
 
       {/* ANALYTICS HEADER & WEEK SELECTOR TOOLBAR */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4 bg-white p-3.5 sm:px-5 rounded-2xl border border-slate-200/80 shadow-sm">
@@ -750,9 +827,9 @@ export function DashboardPage({
       </div>
 
       {/* ROW 2: 3 ANALYTICS CHARTS */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="dashboard-chart-grid grid grid-cols-1 xl:grid-cols-2 gap-5">
         {/* Chart 1: Doughnut */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+        <div className="dashboard-chart-card order-2 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-2">
               <h4 className="font-bold text-sm text-slate-900">Cơ Cấu Người Dùng &amp; Dữ Liệu</h4>
@@ -784,7 +861,7 @@ export function DashboardPage({
         </div>
 
         {/* Chart 2: Bar Chart */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+        <div className="dashboard-chart-card dashboard-chart-primary order-1 xl:col-span-2 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-2">
               <h4 className="font-bold text-sm text-slate-900">
@@ -826,7 +903,7 @@ export function DashboardPage({
         </div>
 
         {/* Chart 3: Spline Line */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+        <div className="dashboard-chart-card order-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-2">
               <h4 className="font-bold text-sm text-slate-900">
@@ -871,221 +948,13 @@ export function DashboardPage({
         </div>
       </div>
 
-      {/* ROW 3: DEPARTMENT HIGHLIGHTS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center shrink-0">
-            PT
-          </div>
-          <div className="min-w-0 flex-1">
-            <h5 className="text-xs font-bold text-slate-900 truncate">Phòng Đào Tạo</h5>
-            <p className="text-[11px] text-slate-400 truncate">Thời khóa biểu &amp; Sinh viên</p>
-            <span className="inline-block mt-1 px-2 py-0.5 bg-blue-50 text-blue-700 text-[10px] font-semibold rounded-md">
-              {stats ? `${studentsCount} Sinh viên` : '-- Sinh viên'}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center shrink-0">
-            CT
-          </div>
-          <div className="min-w-0 flex-1">
-            <h5 className="text-xs font-bold text-slate-900 truncate">Phòng Công Tác Sinh Viên</h5>
-            <p className="text-[11px] text-slate-400 truncate">Ý kiến &amp; Chế độ chính sách</p>
-            <span className="inline-block mt-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-semibold rounded-md">
-              {stats ? `${fbCount} Phản ánh` : '-- Phản ánh'}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-amber-100 text-amber-700 font-bold flex items-center justify-center shrink-0">
-            QT
-          </div>
-          <div className="min-w-0 flex-1">
-            <h5 className="text-xs font-bold text-slate-900 truncate">Phòng Quản Trị &amp; CSVC</h5>
-            <p className="text-[11px] text-slate-400 truncate">Bản đồ, Giảng đường &amp; Tòa nhà</p>
-            <span className="inline-block mt-1 px-2 py-0.5 bg-amber-50 text-amber-700 text-[10px] font-semibold rounded-md">
-              {stats ? `${locCount} Điểm ghim` : '-- Điểm ghim'}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-red-100 text-red-700 font-bold flex items-center justify-center shrink-0">
-            BV
-          </div>
-          <div className="min-w-0 flex-1">
-            <h5 className="text-xs font-bold text-slate-900 truncate">Tổ Trực Ban &amp; Bảo Vệ</h5>
-            <p className="text-[11px] text-slate-400 truncate">Trực SOS khẩn cấp 24/7</p>
-            <span className="inline-block mt-1 px-2 py-0.5 bg-red-50 text-red-700 text-[10px] font-semibold rounded-md">
-              {stats ? (sosCount > 0 ? `${sosCount} Cần hỗ trợ` : 'Trực ban sẵn sàng') : '-- Cảnh báo'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* ROW 4: RECENT FEEDBACK & RECENT SOS */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recent Feedback */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col justify-between">
-          <div>
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center">
-                  <MessageSquare className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm text-slate-900">
-                    Ý Kiến Phản Ánh Sinh Viên Gần Đây
-                  </h4>
-                  <p className="text-[11px] text-slate-400">
-                    Các nội dung góp ý gửi từ ứng dụng di động
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onSwitchTab('feedback')}
-                className="text-xs text-brand-600 font-bold hover:underline cursor-pointer"
-              >
-                Xem tất cả
-              </button>
-            </div>
-
-            <div id="recentFeedbackList" className="divide-y divide-slate-100">
-              {recentFeedback.length === 0 ? (
-                <div className="p-8 text-center text-slate-400 text-xs">
-                  <Inbox className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                  Chưa có ý kiến phản hồi nào gần đây
-                </div>
-              ) : (
-                recentFeedback.slice(0, 4).map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-3.5 hover:bg-slate-50 transition flex items-start justify-between gap-3"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center flex-wrap gap-2">
-                        <span className="font-bold text-xs text-slate-800 truncate">
-                          {item.title || 'Góp ý'}
-                        </span>
-                        <span className="badge badge-student text-[10px] py-0.5 px-2">
-                          {item.mssv || 'N/A'}
-                        </span>
-                        <StarRatingBadge rating={item.rating} compact />
-                      </div>
-                      <p className="text-xs text-slate-500 line-clamp-1">{item.content || ''}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onViewFeedbackItem ? onViewFeedbackItem(item) : onSwitchTab('feedback')
-                      }
-                      className="text-xs font-bold text-blue-600 hover:text-blue-800 whitespace-nowrap px-2.5 py-1 rounded-lg hover:bg-blue-50 transition cursor-pointer"
-                    >
-                      Xem
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <div className="p-3 bg-slate-50 border-t border-slate-100 text-center">
-            <button
-              type="button"
-              onClick={() => onSwitchTab('feedback')}
-              className="text-xs font-bold text-slate-600 hover:text-brand-600 cursor-pointer"
-            >
-              Xem toàn bộ danh sách phản ánh &raquo;
-            </button>
-          </div>
-        </div>
-
-        {/* Recent SOS */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col justify-between">
-          <div>
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
-                  <AlertTriangle className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm text-slate-900">
-                    Cảnh Báo SOS &amp; Tình Huống Khẩn Cấp
-                  </h4>
-                  <p className="text-[11px] text-slate-400">
-                    Tọa độ và thông tin sinh viên gặp sự cố
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onSwitchTab('sos')}
-                className="text-xs text-brand-600 font-bold hover:underline cursor-pointer"
-              >
-                Xem tất cả
-              </button>
-            </div>
-
-            <div id="recentSosList" className="divide-y divide-slate-100">
-              {recentSos.length === 0 ? (
-                <div className="p-8 text-center text-slate-400 text-xs">
-                  <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-400" />
-                  Hiện tại không có cảnh báo khẩn cấp nào
-                </div>
-              ) : (
-                recentSos.slice(0, 4).map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-3.5 hover:bg-red-50/50 transition flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center shrink-0">
-                        <AlertTriangle className="w-4 h-4" />
-                      </div>
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-xs text-slate-800">
-                            MSSV: {item.mssv || 'N/A'}
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            {formatDateTime(item.created_at)}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-600 truncate">
-                          {item.message || item.location_name || item.location || 'Khẩn cấp!'}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onFocusSosAlert ? onFocusSosAlert(item.id) : onSwitchTab('sos')
-                      }
-                      className="px-3 py-1.5 text-xs font-bold bg-red-600 text-white rounded-xl hover:bg-red-700 shadow-sm transition cursor-pointer"
-                    >
-                      Xử lý
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <div className="p-3 bg-slate-50 border-t border-slate-100 text-center">
-            <button
-              type="button"
-              onClick={() => onSwitchTab('sos')}
-              className="text-xs font-bold text-slate-600 hover:text-brand-600 cursor-pointer"
-            >
-              Vào Trung Tâm Trực Ban SOS &raquo;
-            </button>
-          </div>
-        </div>
-      </div>
+      <RecentActivityPanels
+        recentFeedback={recentFeedback}
+        recentSos={recentSos}
+        onSwitchTab={onSwitchTab}
+        onViewFeedbackItem={onViewFeedbackItem}
+        onFocusSosAlert={onFocusSosAlert}
+      />
     </section>
   );
 }

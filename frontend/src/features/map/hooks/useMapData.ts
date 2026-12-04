@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { InteractionManager } from "react-native";
 import { LocationItem, CampusPath } from "../types";
 import { TAY_NGUYEN_CAMPUS_LOCATIONS } from "../constants";
-import { DEFAULT_CAMPUS_PATHS } from "../campusPaths";
 import { mapCache } from "../services/mapCache";
 import { findLocationByRoomOrQuery, parseCampusRoom, calculateDistanceKm, findWalkwayDistanceMeters } from "../utils";
 
@@ -18,7 +18,7 @@ interface UseMapDataParams {
 
 export function useMapData(params: UseMapDataParams = {}) {
   const [locations, setLocations] = useState<LocationItem[]>(TAY_NGUYEN_CAMPUS_LOCATIONS);
-  const [campusPaths, setCampusPaths] = useState<CampusPath[]>(DEFAULT_CAMPUS_PATHS);
+  const [campusPaths, setCampusPaths] = useState<CampusPath[]>([]);
   const [search, setSearch] = useState<string>(params.search ? String(params.search).trim() : "");
   const [targetRoom, setTargetRoom] = useState<string>(params.room ? String(params.room).trim() : "");
   const [targetSubject, setTargetSubject] = useState<string>(params.subject ? String(params.subject).trim() : "");
@@ -38,19 +38,26 @@ export function useMapData(params: UseMapDataParams = {}) {
   // Tải dữ liệu siêu tốc qua Cache & AsyncStorage
   useEffect(() => {
     let isMounted = true;
-    (async () => {
-      const [locs, paths] = await Promise.all([
-        mapCache.getLocations(),
-        mapCache.getPaths(),
-      ]);
-      if (isMounted) {
-        if (locs && locs.length > 0) setLocations(locs);
-        if (paths && paths.length > 0) setCampusPaths(paths);
-      }
-    })();
+    const task = InteractionManager.runAfterInteractions(() => {
+      void (async () => {
+        try {
+          const [locs, paths] = await Promise.all([
+            mapCache.getLocations(),
+            mapCache.getPaths(),
+          ]);
+          if (isMounted) {
+            if (locs && locs.length > 0) setLocations(locs);
+            if (paths && paths.length > 0) setCampusPaths(paths);
+          }
+        } catch (error) {
+          console.warn("Không thể tải dữ liệu bản đồ:", error);
+        }
+      })();
+    });
 
     return () => {
       isMounted = false;
+      task.cancel();
     };
   }, []);
 

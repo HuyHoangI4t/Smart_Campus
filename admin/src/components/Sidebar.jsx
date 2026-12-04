@@ -47,7 +47,7 @@ export function Sidebar({
         className={`app-sidebar custom-scroll ${mobileOpen ? 'mobile-open' : ''}`}
       >
         {/* Brand Logo Header */}
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div className="sidebar-brand p-5 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-linear-to-tr from-brand-700 to-blue-500 rounded-2xl flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0">
               <Shield className="w-5 h-5" />
@@ -72,7 +72,7 @@ export function Sidebar({
         </div>
 
         {/* Admin Profile Mini-Badge */}
-        <div className="p-4 mx-3 my-3 bg-slate-50 hover:bg-slate-100/80 rounded-2xl border border-slate-200/60 transition flex items-center gap-3">
+        <div className="sidebar-profile p-4 mx-3 my-3 bg-slate-50 hover:bg-slate-100/80 rounded-2xl border border-slate-200/60 transition flex items-center gap-3">
           <div className="relative shrink-0">
             <img
               id="sidebarAdminAvatar"
@@ -105,6 +105,7 @@ export function Sidebar({
                 type="button"
                 id="navbtn-dashboard"
                 onClick={() => onSwitchTab('dashboard')}
+                aria-current={activeNavKey === 'dashboard' ? 'page' : undefined}
                 className={`nav-link-btn cursor-pointer ${activeNavKey === 'dashboard' ? 'active' : ''}`}
               >
                 <LayoutDashboard className="w-4 h-4 shrink-0" />
@@ -124,6 +125,7 @@ export function Sidebar({
                 type="button"
                 id="navbtn-users"
                 onClick={() => onSwitchTab('users')}
+                aria-current={activeNavKey === 'users' ? 'page' : undefined}
                 className={`nav-link-btn cursor-pointer ${activeNavKey === 'users' ? 'active' : ''}`}
               >
                 <Users className="w-4 h-4 shrink-0 text-indigo-500" />
@@ -134,6 +136,7 @@ export function Sidebar({
                 type="button"
                 id="navbtn-locations"
                 onClick={() => onSwitchTab('locations')}
+                aria-current={activeNavKey === 'locations' ? 'page' : undefined}
                 className={`nav-link-btn cursor-pointer ${activeNavKey === 'locations' ? 'active' : ''}`}
               >
                 <MapIcon className="w-4 h-4 shrink-0 text-emerald-500" />
@@ -158,6 +161,7 @@ export function Sidebar({
                 type="button"
                 id="navbtn-notifications"
                 onClick={() => onSwitchTab('notifications')}
+                aria-current={activeNavKey === 'notifications' ? 'page' : undefined}
                 className={`nav-link-btn cursor-pointer ${activeNavKey === 'notifications' ? 'active' : ''}`}
               >
                 <Bell className="w-4 h-4 shrink-0 text-amber-500" />
@@ -174,6 +178,7 @@ export function Sidebar({
                 type="button"
                 id="navbtn-feedback"
                 onClick={() => onSwitchTab('feedback')}
+                aria-current={activeNavKey === 'feedback' ? 'page' : undefined}
                 className={`nav-link-btn cursor-pointer ${activeNavKey === 'feedback' ? 'active' : ''}`}
               >
                 <MessageSquare className="w-4 h-4 shrink-0 text-cyan-500" />
@@ -227,7 +232,7 @@ export function Sidebar({
         </div>
 
         {/* Sidebar Bottom System Status Card */}
-        <div className="p-4 m-3 bg-linear-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl">
+        <div className="sidebar-status p-4 m-3 bg-linear-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl">
           <div className="flex items-center gap-2 mb-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
             <span className="text-[11px] font-bold text-slate-800">Máy Chủ Đang Trực Tuyến</span>

@@ -1,32 +1,21 @@
 "use no memo";
 import React from "react";
 import { FlexWidget, TextWidget } from "react-native-android-widget";
+import { ScheduleWidgetData } from "./widgetData";
 
-export interface ScheduleWidgetData {
-  hasClasses?: boolean;
-  subjectName?: string;
-  courseName?: string;
-  room?: string;
-  periodText?: string;
-  timeText?: string;
-  lecturer?: string;
-  dateStr?: string;
-  remainingCount?: number;
-  nextSubjectName?: string;
-  nextRoom?: string;
-  nextPeriod?: string;
-  totalToday?: number;
-}
+export type { ScheduleWidgetData } from "./widgetData";
 
-export function ScheduleWidget({ data }: { data?: ScheduleWidgetData | null }) {
-  const hasClasses = Boolean(data?.hasClasses && (data?.subjectName || data?.courseName));
-  const subjectName = data?.subjectName || data?.courseName || "";
-  const room = data?.room || "Phòng học";
-  const periodText = data?.periodText || "Theo TKB";
-  const lecturer = data?.lecturer ? ` • GV: ${data.lecturer}` : "";
-  const dateStr = data?.dateStr || "HÔM NAY";
-  const remainingCount = Number(data?.remainingCount) || 0;
-  const isOnline = room.toLowerCase().includes("online") || room.toLowerCase().includes("meet") || room.toLowerCase().includes("zoom");
+export function ScheduleWidget({
+  data,
+  isLoggedIn: sessionLoggedIn,
+}: {
+  data?: ScheduleWidgetData | null;
+  isLoggedIn?: boolean;
+}) {
+  const isLoggedIn = sessionLoggedIn ?? Boolean(data?.isLoggedIn);
+  const hasClass = Boolean(isLoggedIn && data?.hasClasses && data.subjectName);
+  const remainingCount = Math.max(0, Number(data?.remainingCount) || 0);
+  const isCurrent = data?.state === "current";
 
   return (
     <FlexWidget
@@ -34,17 +23,15 @@ export function ScheduleWidget({ data }: { data?: ScheduleWidgetData | null }) {
         height: "match_parent",
         width: "match_parent",
         justifyContent: "space-between",
-        alignItems: "flex-start",
-        backgroundColor: "#0B1120",
-        borderRadius: 22,
+        backgroundColor: "#FFFFFF",
+        borderRadius: 18,
         padding: 12,
         borderWidth: 1,
-        borderColor: "#1E293B",
+        borderColor: "#E2E8F0",
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: "myfirstapp://(main)/schedule" }}
     >
-      {/* ─── 1. HEADER: BRAND & NGÀY THÁNG ─── */}
       <FlexWidget
         style={{
           width: "match_parent",
@@ -53,210 +40,166 @@ export function ScheduleWidget({ data }: { data?: ScheduleWidgetData | null }) {
           alignItems: "center",
         }}
       >
-        <FlexWidget style={{ flexDirection: "row", alignItems: "center" }}>
+        <TextWidget
+          text={data?.dateStr || "LỊCH HỌC"}
+          truncate="END"
+          maxLines={1}
+          style={{ color: "#475569", fontSize: 11, fontWeight: "bold" }}
+        />
+        {hasClass ? (
           <FlexWidget
             style={{
-              width: 7,
-              height: 7,
-              borderRadius: 3.5,
-              backgroundColor: hasClasses ? "#10B981" : "#60A5FA",
-              marginRight: 6,
+              backgroundColor: "#EFF6FF",
+              borderRadius: 10,
+              paddingHorizontal: 8,
+              paddingVertical: 4,
             }}
-          />
-          <TextWidget
-            text={hasClasses ? "LỊCH HỌC HÔM NAY" : "THỜI KHÓA BIỂU"}
-            style={{
-              color: "#38BDF8",
-              fontSize: 9.5,
-              fontWeight: "bold",
-              letterSpacing: 0.6,
-            }}
-          />
-        </FlexWidget>
-
-        {/* Date pill */}
-        <FlexWidget
-          style={{
-            backgroundColor: "#1E293B",
-            borderRadius: 6,
-            paddingHorizontal: 8,
-            paddingVertical: 2,
-          }}
-        >
-          <TextWidget
-            text={dateStr}
-            style={{
-              color: "#60A5FA",
-              fontSize: 9.5,
-              fontWeight: "bold",
-            }}
-          />
-        </FlexWidget>
+          >
+            <TextWidget
+              text={`${remainingCount} tiết còn lại`}
+              style={{ color: "#1D4ED8", fontSize: 10, fontWeight: "bold" }}
+            />
+          </FlexWidget>
+        ) : null}
       </FlexWidget>
 
-      {/* ─── 2. BODY: CA HỌC HIỆN TẠI HOẶC TRẠNG THÁI NGHỈ ─── */}
-      {hasClasses ? (
+      {hasClass ? (
         <FlexWidget
           style={{
             width: "match_parent",
-            flexDirection: "column",
-            backgroundColor: "#131D33",
+            backgroundColor: "#F8FAFC",
             borderRadius: 12,
             paddingHorizontal: 10,
-            paddingVertical: 7,
-            marginVertical: 2,
+            paddingVertical: 8,
             borderWidth: 1,
-            borderColor: "#1E2E4E",
+            borderColor: "#E2E8F0",
           }}
         >
-          {/* Tên môn học */}
-          <TextWidget
-            text={subjectName}
-            truncate="END"
-            maxLines={1}
-            style={{
-              color: "#FFFFFF",
-              fontSize: 14.5,
-              fontWeight: "bold",
-              marginBottom: 5,
-            }}
-          />
-
-          {/* Hàng thông tin chi tiết: Phòng học + Tiết + Giảng viên */}
           <FlexWidget
             style={{
+              width: "match_parent",
               flexDirection: "row",
+              justifyContent: "space-between",
               alignItems: "center",
             }}
           >
-            {/* Badge Phòng học */}
-            <FlexWidget
-              style={{
-                backgroundColor: isOnline ? "#064E3B" : "#1E3A8A",
-                borderRadius: 5,
-                paddingHorizontal: 6,
-                paddingVertical: 2,
-                marginRight: 6,
-                borderWidth: 0.5,
-                borderColor: isOnline ? "#059669" : "#3B82F6",
-              }}
-            >
+            <FlexWidget style={{ flex: 1 }}>
               <TextWidget
-                text={room}
+                text={data?.subjectName || "Môn học"}
                 truncate="END"
                 maxLines={1}
-                style={{
-                  color: isOnline ? "#6EE7B7" : "#93C5FD",
-                  fontSize: 10,
-                  fontWeight: "bold",
-                }}
+                style={{ color: "#0F172A", fontSize: 14, fontWeight: "bold" }}
               />
             </FlexWidget>
-
-            {/* Badge Tiết học */}
-            <FlexWidget
-              style={{
-                backgroundColor: "#1E293B",
-                borderRadius: 5,
-                paddingHorizontal: 6,
-                paddingVertical: 2,
-                marginRight: 6,
-              }}
-            >
-              <TextWidget
-                text={periodText}
-                style={{
-                  color: "#F1F5F9",
-                  fontSize: 10,
-                  fontWeight: "bold",
-                }}
-              />
-            </FlexWidget>
-
-            {/* Giảng viên */}
             <TextWidget
-              text={lecturer}
-              truncate="END"
-              maxLines={1}
+              text={isCurrent ? "ĐANG HỌC" : "SẮP TỚI"}
               style={{
-                color: "#94A3B8",
-                fontSize: 9.5,
+                color: isCurrent ? "#047857" : "#1D4ED8",
+                fontSize: 8,
+                fontWeight: "bold",
+                marginLeft: 6,
               }}
             />
           </FlexWidget>
+
+          <FlexWidget
+            style={{
+              width: "match_parent",
+              flexDirection: "row",
+              alignItems: "center",
+              marginTop: 6,
+            }}
+          >
+            <FlexWidget
+              style={{
+                backgroundColor: "#DBEAFE",
+                borderRadius: 7,
+                paddingHorizontal: 7,
+                paddingVertical: 4,
+                marginRight: 6,
+              }}
+            >
+              <TextWidget
+                text={data?.room || "Phòng học"}
+                truncate="END"
+                maxLines={1}
+                style={{ color: "#1E40AF", fontSize: 10, fontWeight: "bold" }}
+              />
+            </FlexWidget>
+            <FlexWidget style={{ flex: 1 }}>
+              <TextWidget
+                text={data?.timeText || data?.periodText || "Theo thời khóa biểu"}
+                truncate="END"
+                maxLines={1}
+                style={{ color: "#334155", fontSize: 10, fontWeight: "600" }}
+              />
+            </FlexWidget>
+          </FlexWidget>
+          {data?.building ? (
+            <TextWidget
+              text={data.building}
+              truncate="END"
+              maxLines={1}
+              style={{ color: "#64748B", fontSize: 9, marginTop: 4 }}
+            />
+          ) : null}
         </FlexWidget>
       ) : (
         <FlexWidget
           style={{
             width: "match_parent",
-            flexDirection: "column",
-            justifyContent: "center",
-            backgroundColor: "#131D33",
+            backgroundColor: "#F8FAFC",
             borderRadius: 12,
             paddingHorizontal: 10,
-            paddingVertical: 8,
-            marginVertical: 2,
+            paddingVertical: 10,
             borderWidth: 1,
-            borderColor: "#1E2E4E",
+            borderColor: "#E2E8F0",
           }}
         >
-          <FlexWidget style={{ flexDirection: "row", alignItems: "center", marginBottom: 2 }}>
-            <TextWidget
-              text="✓ Hôm nay không có ca học"
-              style={{
-                color: "#34D399",
-                fontSize: 13,
-                fontWeight: "bold",
-              }}
-            />
-          </FlexWidget>
           <TextWidget
-            text="Chúc bạn một ngày học tập & làm việc hiệu quả!"
-            style={{
-              color: "#94A3B8",
-              fontSize: 10,
-            }}
+            text={
+              !isLoggedIn
+                ? "Đăng nhập để đồng bộ lịch"
+                : data
+                ? "Không còn lịch học hôm nay"
+                : "Lịch chưa đồng bộ"
+            }
+            truncate="END"
+            maxLines={1}
+            style={{ color: "#0F172A", fontSize: 13, fontWeight: "bold" }}
+          />
+          <TextWidget
+            text="Chạm để xem lịch tuần"
+            style={{ color: "#64748B", fontSize: 10, marginTop: 4 }}
           />
         </FlexWidget>
       )}
 
-      {/* ─── 3. FOOTER: SỐ MÔN CÒN LẠI & CALL TO ACTION ─── */}
-      <FlexWidget
-        style={{
-          width: "match_parent",
-          flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "center",
-          backgroundColor: "#131D33",
-          borderRadius: 10,
-          paddingHorizontal: 10,
-          paddingVertical: 5,
-        }}
-      >
-        <TextWidget
-          text={
-            remainingCount > 0
-              ? `+${remainingCount} môn khác trong ngày`
-              : hasClasses
-              ? "Ca học duy nhất hôm nay"
-              : "Chạm để xem lịch tuần này"
-          }
+      {hasClass && data?.nextSubjectName ? (
+        <FlexWidget
           style={{
-            color: remainingCount > 0 ? "#FCD34D" : "#94A3B8",
-            fontSize: 10,
-            fontWeight: remainingCount > 0 ? "bold" : "normal",
+            width: "match_parent",
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
           }}
-        />
-
-        <TextWidget
-          text="Mở TKB »"
-          style={{
-            color: "#60A5FA",
-            fontSize: 10,
-            fontWeight: "bold",
-          }}
-        />
-      </FlexWidget>
+        >
+          <FlexWidget style={{ flex: 1 }}>
+            <TextWidget
+              text={`Tiếp theo: ${data.nextSubjectName}`}
+              truncate="END"
+              maxLines={1}
+              style={{ color: "#475569", fontSize: 9 }}
+            />
+          </FlexWidget>
+          <TextWidget
+            text={data.nextRoom || data.nextPeriod || ""}
+            truncate="END"
+            maxLines={1}
+            style={{ color: "#64748B", fontSize: 9, marginLeft: 6 }}
+          />
+        </FlexWidget>
+      ) : null}
     </FlexWidget>
   );
 }

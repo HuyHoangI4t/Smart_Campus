@@ -5,6 +5,8 @@ const https = require('https');
 const gradeService = require('../services/gradeService');
 const scheduleService = require('../services/scheduleService');
 const studentSyncService = require('../services/studentSyncService');
+const { formatDbSchedulesResponse } = require('../services/studentScheduleUtils');
+const studentService = require('../services/studentService');
 
 // Tạo httpsAgent để bỏ qua lỗi chứng chỉ SSL tự ký của trường (tránh SSLCertVerificationError)
 const httpsAgent = new https.Agent({
@@ -588,335 +590,14 @@ exports.getSchedule = async (req, res) => {
   });
 };
 
-// Hàm hỗ trợ chuẩn hóa dòng dữ liệu thời khóa biểu
-function pushRow(headers, colIdx, buoi, currentLesson, parsedRows) {
-  const dayStr = headers[colIdx - 1] || 'Thứ 2';
-  let dayName = 'Thứ 2';
-  
-  if (dayStr.toUpperCase().includes('CN') || dayStr.toLowerCase().includes('chủ nhật')) {
-    dayName = 'CN';
-  } else {
-    const parts = dayStr.split(' ');
-    dayName = parts.join(' ');
-  }
-
-  parsedRows.push([
-    dayName.trim(),                          // Cột 0: Ngày
-    currentLesson.ten_hp,                    // Cột 1: Tên môn học
-    currentLesson.tiet || (buoi === 'Sáng' ? '1-4' : '7-10'), // Cột 2: Tiết
-    currentLesson.phong || 'Chưa xếp',       // Cột 3: Phòng
-    currentLesson.giang_vien || 'Giảng viên', // Cột 4: Giảng viên
-    currentLesson.ghi_chu || ''              // Cột 5: Ghi chú / PM Online
-  ]);
-}
-
-// Bóc tách ngày bắt đầu và kết thúc từ chuỗi khoảng tuần
-function parseWeekRangeDates(rangeText) {
-  if (!rangeText) return { startDate: null, endDate: null };
-  const match = rangeText.match(/Từ ngày\s+(\d{1,2})\/(\d{1,2})\/(\d{4})\s+đến ngày\s+(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
-  if (!match) return { startDate: null, endDate: null };
-  const [_, sD, sM, sY, eD, eM, eY] = match;
-  const startDate = new Date(Number(sY), Number(sM) - 1, Number(sD), 0, 0, 0);
-  const endDate = new Date(Number(eY), Number(eM) - 1, Number(eD), 23, 59, 59, 999);
-  return { startDate, endDate };
-}
-
-// Helper định dạng và trả về phản hồi thời khóa biểu trực tiếp từ Database
-function formatDbSchedulesResponse(dbSchedules, customItems, req, res, mssv, isDbCached, today, isSunday, requestedWeek, requestedWeekOffset, requestedWeekIndex) {
-  const weekMap = {};
-  for (const row of dbSchedules) {
-    if (!row.is_custom) {
-      const wRange = row.week_range || row.hoc_ky || "Lịch học đã lưu từ cổng đào tạo";
-      if (!weekMap[wRange]) {
-        weekMap[wRange] = [["Ngày", "Tên môn học", "Tiết", "Phòng", "Giảng viên", "Ghi chú"]];
-      }
-      if (row.ten_hp && row.loai_lich !== 'tuan_trong' && !row.ma_hp?.startsWith('WEEK-')) {
-        weekMap[wRange].push([
-          row.thu || "Thứ 2",
-          row.ten_hp || "Môn học",
-          row.tiet || "1-4",
-          row.phong || "Khu giảng đường",
-          row.giang_vien || "Giảng viên bộ môn",
-          row.ghi_chu || ""
-        ]);
-      }
-    }
-  }
-
-  // Sắp xếp các tiết học trong từng tuần theo thứ tự ngày (Thứ 2 -> Chủ nhật) và theo tiết học
-  Object.keys(weekMap).forEach((wKey) => {
-    const header = weekMap[wKey][0];
-    const dataRows = weekMap[wKey].slice(1);
-    dataRows.sort((a, b) => {
-      const dayNumA = scheduleService.getDayNumber(a[0]);
-      const dayNumB = scheduleService.getDayNumber(b[0]);
-      const orderA = dayNumA === 1 ? 7 : dayNumA - 1;
-      const orderB = dayNumB === 1 ? 7 : dayNumB - 1;
-      if (orderA !== orderB) return orderA - orderB;
-      const parseTiet = (t) => {
-        const m = String(t || '').match(/(\d+)/);
-        return m ? parseInt(m[1], 10) : 0;
-      };
-      return parseTiet(a[2]) - parseTiet(b[2]);
-    });
-    weekMap[wKey] = [header, ...dataRows];
-  });
-
-  // Tự động bổ sung các tuần lân cận nếu chỉ có 1 tuần để sinh viên luôn chọn và duyệt được các tuần
-  if (Object.keys(weekMap).length === 1) {
-    const singleRange = Object.keys(weekMap)[0];
-    const { startDate, endDate } = parseWeekRangeDates(singleRange);
-    if (startDate && endDate) {
-      const pad = (n) => String(n).padStart(2, '0');
-      // Thêm Tuần sau (+7 ngày)
-      const nextStart = new Date(startDate.getTime() + 7 * 86400000);
-      const nextEnd = new Date(endDate.getTime() + 7 * 86400000);
-      const nextRangeStr = `Từ ngày ${pad(nextStart.getDate())}/${pad(nextStart.getMonth() + 1)}/${nextStart.getFullYear()} đến ngày ${pad(nextEnd.getDate())}/${pad(nextEnd.getMonth() + 1)}/${nextEnd.getFullYear()}`;
-      if (!weekMap[nextRangeStr]) {
-        weekMap[nextRangeStr] = [["Ngày", "Tên môn học", "Tiết", "Phòng", "Giảng viên"]];
-      }
-      // Thêm Tuần trước (-7 ngày)
-      const prevStart = new Date(startDate.getTime() - 7 * 86400000);
-      const prevEnd = new Date(endDate.getTime() - 7 * 86400000);
-      const prevRangeStr = `Từ ngày ${pad(prevStart.getDate())}/${pad(prevStart.getMonth() + 1)}/${prevStart.getFullYear()} đến ngày ${pad(prevEnd.getDate())}/${pad(prevEnd.getMonth() + 1)}/${prevEnd.getFullYear()}`;
-      if (!weekMap[prevRangeStr]) {
-        weekMap[prevRangeStr] = [["Ngày", "Tên môn học", "Tiết", "Phòng", "Giảng viên"]];
-      }
-    }
-  }
-
-  const weekKeys = Object.keys(weekMap);
-  if (weekKeys.length === 0) return null;
-
-  const dbWeeks = [];
-  for (let i = 0; i < weekKeys.length; i++) {
-    const wRange = weekKeys[i];
-    const { startDate, endDate } = parseWeekRangeDates(wRange);
-    const isCur = startDate && endDate ? (today >= startDate && today <= endDate) : (i === 0);
-    dbWeeks.push({
-      index: i,
-      weekRange: wRange,
-      startDate,
-      endDate,
-      isCurrent: isCur,
-      rows: weekMap[wRange]
-    });
-  }
-
-  // Sắp xếp các tuần theo thứ tự thời gian tăng dần
-  dbWeeks.sort((a, b) => {
-    if (!a.startDate || !b.startDate) return 0;
-    return a.startDate.getTime() - b.startDate.getTime();
-  });
-  dbWeeks.forEach((w, idx) => { w.index = idx; });
-
-  let curWeekIdx = dbWeeks.findIndex(w => w.isCurrent);
-  if (curWeekIdx === -1) {
-    const nowTime = today.getTime();
-    let minDiff = Infinity;
-    dbWeeks.forEach((w, idx) => {
-      if (w.startDate) {
-        const diff = Math.abs(w.startDate.getTime() - nowTime);
-        if (diff < minDiff) {
-          minDiff = diff;
-          curWeekIdx = idx;
-        }
-      }
-    });
-    if (curWeekIdx === -1) curWeekIdx = 0;
-  }
-  dbWeeks[curWeekIdx].isCurrent = true;
-  const nextWeekIdx = (curWeekIdx + 1 < dbWeeks.length) ? (curWeekIdx + 1) : curWeekIdx;
-  if (dbWeeks[nextWeekIdx]) dbWeeks[nextWeekIdx].isNext = true;
-
-  const processedWeeks = dbWeeks.map(w => {
-    const proc = scheduleService.processSchedulePayload([{ tableIndex: 1, rows: w.rows }], w.weekRange, customItems, { isCurrentWeek: w.index === curWeekIdx });
-    let label = `Tuần ${w.index + 1}`;
-    if (w.index === curWeekIdx) {
-      label = 'Tuần này';
-    } else if (w.index === nextWeekIdx && nextWeekIdx !== curWeekIdx) {
-      label = 'Tuần sau';
-    } else if (w.index === curWeekIdx - 1) {
-      label = 'Tuần trước';
-    }
-    return {
-      index: w.index,
-      weekRange: w.weekRange,
-      label,
-      isCurrent: w.index === curWeekIdx,
-      isNext: w.index === nextWeekIdx,
-      schedules: proc.schedules
-    };
-  });
-
-  let selectedWeekIdx = curWeekIdx;
-  if (requestedWeek === 'next' || requestedWeekOffset === 1) {
-    selectedWeekIdx = nextWeekIdx;
-  } else if (requestedWeek === 'current' || requestedWeekOffset === 0) {
-    selectedWeekIdx = curWeekIdx;
-  } else if (requestedWeekIndex !== undefined && requestedWeekIndex >= 0 && requestedWeekIndex < dbWeeks.length) {
-    selectedWeekIdx = requestedWeekIndex;
-  } else if (isSunday) {
-    selectedWeekIdx = nextWeekIdx;
-  }
-
-  const targetWeekData = dbWeeks[selectedWeekIdx] || dbWeeks[0];
-  const nextWeekSchedule = dbWeeks[nextWeekIdx] ? processedWeeks[nextWeekIdx]?.schedules : [];
-  const targetProcessed = scheduleService.processSchedulePayload(
-    [{ tableIndex: 1, rows: targetWeekData.rows }],
-    targetWeekData.weekRange,
-    customItems,
-    { nextWeekSchedule, isSunday, isCurrentWeek: selectedWeekIdx === curWeekIdx }
-  );
-
-  return res.json({
-    success: true,
-    mssv: mssv,
-    isDbCached: isDbCached,
-    isSunday,
-    selectedWeekIndex: selectedWeekIdx,
-    currentWeekIndex: curWeekIdx,
-    nextWeekIndex: nextWeekIdx,
-    weekRange: targetWeekData.weekRange,
-    availableWeeks: processedWeeks,
-    hasSchedules: Boolean(targetProcessed.schedules && targetProcessed.schedules.length > 0),
-    message: (targetProcessed.schedules && targetProcessed.schedules.length > 0) ? "Thành công" : "Không có lịch học",
-    ...targetProcessed
-  });
-}
-
-// Bóc tách bảng thời khóa biểu của 1 tuần
-function parseWeekTable($, table) {
-  const parsedRows = [["Ngày", "Tên môn học", "Tiết", "Phòng", "Giảng viên"]];
-  if (!table || table.length === 0) return parsedRows;
-
-  const headers = [];
-  table.find('tr').first().find('th').slice(1).each((j, th) => {
-    headers.push($(th).text().replace(/\s+/g, ' ').trim());
-  });
-
-  table.find('tr').slice(1).each((rowIdx, tr) => {
-    const tds = $(tr).find('td');
-    if (tds.length > 0) {
-      const buoi = $(tds[0]).text().trim();
-
-      for (let colIdx = 1; colIdx < tds.length; colIdx++) {
-        const cellHtml = $(tds[colIdx]).html() || '';
-        if (!cellHtml.includes('HP:')) continue;
-
-        const lines = cellHtml.split(/<br\s*\/?>/i);
-        let currentLesson = { ten_hp: '', tiet: '', phong: '', giang_vien: '', ghi_chu: '' };
-
-        lines.forEach(rawLine => {
-          const line = cheerio.load(rawLine).text().trim();
-          if (!line) return;
-
-          if (line.startsWith('HP:')) {
-            if (currentLesson.ten_hp) {
-              pushRow(headers, colIdx, buoi, currentLesson, parsedRows);
-              currentLesson = { ten_hp: '', tiet: '', phong: '', giang_vien: '', ghi_chu: '' };
-            }
-            const match = line.match(/HP:\s*(.*?)\s*\(([\d\s-]+)\)/);
-            if (match) {
-              currentLesson.ten_hp = match[1].trim();
-              currentLesson.tiet = match[2].trim();
-            } else {
-              currentLesson.ten_hp = line.replace('HP:', '').trim();
-            }
-          } else if (line.startsWith('GV:')) {
-            currentLesson.giang_vien = line.replace('GV:', '').trim();
-          } else if (line.startsWith('Phòng:')) {
-            currentLesson.phong = line.replace('Phòng:', '').trim();
-          } else if (line.startsWith('PM:') || line.startsWith('Phần mềm:') || line.toLowerCase().includes('google meet') || line.toLowerCase().includes('zoom') || line.toLowerCase().includes('mã:')) {
-            currentLesson.ghi_chu = currentLesson.ghi_chu ? `${currentLesson.ghi_chu} • ${line}` : line;
-          }
-        });
-
-        if (currentLesson.ten_hp) {
-          pushRow(headers, colIdx, buoi, currentLesson, parsedRows);
-        }
-      }
-    }
-  });
-
-  return parsedRows;
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. API GET/PUT PROFILE - Hồ sơ cá nhân sinh viên
 // ─────────────────────────────────────────────────────────────────────────────
 exports.getProfile = async (req, res) => {
   const mssv = req.params.mssv || req.query.mssv || await getMssvFromReq(req);
   try {
-    let [rows] = await db.query(
-      'SELECT id, mssv, ho_ten, email, so_dien_thoai, lop, khoa, avatar FROM users WHERE mssv = ?',
-      [mssv]
-    );
-
-    let u = rows.length > 0 ? rows[0] : null;
-
-    // Nếu chưa có họ tên thật (hoặc chỉ là 'Sinh viên ...') và là sinh viên hợp lệ -> tự động cào tên chính thức từ cổng trường (có timeout tránh chặn luồng)
-    if ((!u || !u.ho_ten || u.ho_ten.startsWith('Sinh viên') || u.ho_ten === 'Sinh viên') && mssv && !isGuestOrEmail(mssv)) {
-      try {
-        const syncPromise = studentSyncService.syncGradesForStudent(mssv);
-        const syncRes = await Promise.race([
-          syncPromise,
-          new Promise((resolve) => setTimeout(() => resolve(null), 1500))
-        ]);
-        if (syncRes && syncRes.studentName) {
-          if (u) {
-            u.ho_ten = syncRes.studentName;
-          } else {
-            await db.query(
-              'INSERT INTO users (mssv, ho_ten, email, password) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE ho_ten = ?',
-              [mssv, syncRes.studentName, `${mssv}@sv.ttn.edu.vn`, '123456', syncRes.studentName]
-            );
-            const [refetched] = await db.query(
-              'SELECT id, mssv, ho_ten, email, so_dien_thoai, lop, khoa, avatar FROM users WHERE mssv = ?',
-              [mssv]
-            );
-            if (refetched.length > 0) u = refetched[0];
-          }
-        }
-      } catch (err) {
-        console.warn('Lỗi auto-sync họ tên sinh viên trong getProfile:', err.message);
-      }
-    }
-
-    if (!u) {
-      return res.json({
-        success: true,
-        student: {
-          mssv,
-          ho_ten: 'Sinh viên ' + mssv,
-          fullName: 'Sinh viên ' + mssv,
-          email: `${mssv}@sv.ttn.edu.vn`,
-          so_dien_thoai: 'Chưa cập nhật',
-          phone: 'Chưa cập nhật',
-          lop: 'Kỹ thuật phần mềm K23',
-          khoa: 'Công nghệ Thông tin',
-          avatar: 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png'
-        }
-      });
-    }
-
-    const name = u.ho_ten || ('Sinh viên ' + u.mssv);
-    const phoneNum = u.so_dien_thoai || 'Chưa cập nhật';
-    res.json({
-      success: true,
-      student: {
-        id: u.id,
-        mssv: u.mssv,
-        ho_ten: name,
-        fullName: name,
-        email: u.email || `${u.mssv}@sv.ttn.edu.vn`,
-        so_dien_thoai: phoneNum,
-        phone: phoneNum,
-        lop: u.lop || 'Kỹ thuật phần mềm K23',
-        khoa: u.khoa || 'Công nghệ Thông tin',
-        avatar: u.avatar || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png'
-      }
-    });
+    const student = await studentService.getProfile(mssv);
+    res.json({ success: true, student });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Lỗi lấy thông tin sinh viên', error: error.message });
   }
@@ -924,46 +605,12 @@ exports.getProfile = async (req, res) => {
 
 exports.updateProfile = async (req, res) => {
   const mssv = await getMssvFromReq(req);
-  const { ho_ten, fullName, email, so_dien_thoai, phone, lop, khoa, avatar, avatar_url, avatarUrl } = req.body;
-
   try {
-    const [existing] = await db.query(
-      'SELECT ho_ten, email, so_dien_thoai, lop, khoa, avatar FROM users WHERE mssv = ? LIMIT 1',
-      [mssv]
-    );
-    if (existing.length === 0) {
+    const student = await studentService.updateProfile(mssv, req.body);
+    if (!student) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy sinh viên.' });
     }
-
-    const current = existing[0];
-    const updatedName = (ho_ten !== undefined ? ho_ten : fullName) || current.ho_ten || ('Sinh viên ' + mssv);
-    const updatedEmail = email !== undefined ? email : current.email;
-    const updatedPhone = (so_dien_thoai !== undefined ? so_dien_thoai : phone) || current.so_dien_thoai || '';
-    const updatedLop = lop !== undefined ? lop : current.lop;
-    const updatedKhoa = khoa !== undefined ? khoa : current.khoa;
-    const incomingAvatar = avatar !== undefined ? avatar : (avatar_url !== undefined ? avatar_url : avatarUrl);
-    const updatedAvatar = incomingAvatar !== undefined ? incomingAvatar : (current.avatar || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png');
-
-    await db.query(
-      'UPDATE users SET ho_ten = ?, email = ?, so_dien_thoai = ?, lop = ?, khoa = ?, avatar = ? WHERE mssv = ?',
-      [updatedName, updatedEmail, updatedPhone, updatedLop, updatedKhoa, updatedAvatar, mssv]
-    );
-
-    res.json({
-      success: true,
-      message: 'Cập nhật thông tin sinh viên thành công.',
-      student: {
-        mssv,
-        ho_ten: updatedName,
-        fullName: updatedName,
-        email: updatedEmail,
-        so_dien_thoai: updatedPhone,
-        phone: updatedPhone,
-        lop: updatedLop,
-        khoa: updatedKhoa,
-        avatar: updatedAvatar
-      }
-    });
+    res.json({ success: true, message: 'Cập nhật thông tin sinh viên thành công.', student });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Lỗi cập nhật hồ sơ: ' + error.message });
   }
@@ -979,79 +626,8 @@ exports.updateProfile = async (req, res) => {
 exports.createCustomSchedule = async (req, res) => {
   try {
     const mssv = await getMssvFromReq(req);
-    const { ten_hp, thu, tiet, phong, giang_vien, ghi_chu, loai_lich, ngay_hoc, week_range } = req.body || {};
-
-    if (!ten_hp || !phong) {
-      return res.status(400).json({
-        success: false,
-        message: 'Vui lòng cung cấp đầy đủ tên môn/hoạt động và phòng học.'
-      });
-    }
-
-    const normNgay = scheduleService.normalizeDateVN(ngay_hoc);
-    let finalThu = thu ? thu.trim() : '';
-    if (!finalThu && normNgay) {
-      finalThu = scheduleService.getDayNameFromDate(normNgay) || 'Thứ 2';
-    } else if (!finalThu) {
-      finalThu = 'Thứ 2';
-    }
-
-    let finalWeekRange = week_range ? week_range.trim() : null;
-    if (!finalWeekRange && normNgay) {
-      finalWeekRange = scheduleService.getWeekRangeFromDate(normNgay);
-    }
-
-    const [result] = await db.query(
-      `INSERT INTO student_schedules (mssv, ma_hp, ten_hp, thu, tiet, phong, giang_vien, hoc_ky, is_custom, ghi_chu, loai_lich, week_range, ngay_hoc)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
-      [
-        mssv || 'guest',
-        'TH-CUSTOM',
-        ten_hp.trim(),
-        finalThu,
-        (tiet || 'Ca học').trim(),
-        phong.trim(),
-        (giang_vien || '').trim(),
-        'HK1 (2025-2026)',
-        (ghi_chu || '').trim(),
-        (loai_lich || 'dot_xuat').trim(),
-        finalWeekRange,
-        normNgay || null
-      ]
-    );
-
-    const newId = result.insertId;
-    const direction = scheduleService.parseRoomDirections(phong);
-    const dayNum = scheduleService.getDayNumber(finalThu);
-    const cleanTime = (raw) => {
-      let s = String(raw || 'Ca học').trim();
-      while (/^tiết\s+tiết/i.test(s)) {
-        s = s.replace(/^tiết\s+/i, '');
-      }
-      return s.startsWith('Tiết') || s.includes(':') ? s : `Tiết ${s}`;
-    };
-
-    return res.json({
-      success: true,
-      message: 'Thêm lịch học thành công!',
-      data: {
-        id: newId,
-        course: ten_hp.trim(),
-        code: finalThu,
-        time: cleanTime(tiet),
-        room: phong.trim(),
-        day: finalThu,
-        dayNum,
-        lecturer: (giang_vien || '').trim(),
-        direction,
-        isCustom: true,
-        note: (ghi_chu || '').trim(),
-        type: (loai_lich || 'dot_xuat').trim(),
-        ngay_hoc: normNgay || null,
-        date: normNgay || null,
-        week_range: finalWeekRange || null
-      }
-    });
+    const result = await studentService.createCustomSchedule(mssv, req.body || {});
+    return res.status(result.status).json(result.body);
   } catch (error) {
     console.error('Lỗi thêm lịch học thủ công:', error);
     return res.status(500).json({
@@ -1068,92 +644,8 @@ exports.updateCustomSchedule = async (req, res) => {
   try {
     const { id } = req.params;
     const mssv = await getMssvFromReq(req);
-    const { ten_hp, thu, tiet, phong, giang_vien, ghi_chu, loai_lich, ngay_hoc, week_range } = req.body || {};
-
-    if (!id) {
-      return res.status(400).json({ success: false, message: 'Thiếu ID lịch học cần cập nhật' });
-    }
-
-    const normNgay = ngay_hoc !== undefined ? scheduleService.normalizeDateVN(ngay_hoc) : undefined;
-    let finalThu = thu !== undefined ? thu.trim() : undefined;
-    if (finalThu === undefined && normNgay) {
-      finalThu = scheduleService.getDayNameFromDate(normNgay);
-    }
-    let finalWeekRange = week_range !== undefined ? week_range.trim() : undefined;
-    if (finalWeekRange === undefined && normNgay) {
-      finalWeekRange = scheduleService.getWeekRangeFromDate(normNgay);
-    }
-
-    let query = `UPDATE student_schedules SET 
-      ten_hp = COALESCE(?, ten_hp),
-      thu = COALESCE(?, thu),
-      tiet = COALESCE(?, tiet),
-      phong = COALESCE(?, phong),
-      giang_vien = COALESCE(?, giang_vien),
-      ghi_chu = COALESCE(?, ghi_chu),
-      loai_lich = COALESCE(?, loai_lich),
-      ngay_hoc = COALESCE(?, ngay_hoc),
-      week_range = COALESCE(?, week_range)
-      WHERE id = ? AND is_custom = 1`;
-    let params = [
-      ten_hp !== undefined ? ten_hp.trim() : null,
-      finalThu !== undefined ? finalThu : null,
-      tiet !== undefined ? tiet.trim() : null,
-      phong !== undefined ? phong.trim() : null,
-      giang_vien !== undefined ? giang_vien.trim() : null,
-      ghi_chu !== undefined ? ghi_chu.trim() : null,
-      loai_lich !== undefined ? loai_lich.trim() : null,
-      normNgay !== undefined ? normNgay : null,
-      finalWeekRange !== undefined ? finalWeekRange : null,
-      id
-    ];
-
-    if (!mssv || mssv === 'guest') {
-      return res.status(401).json({ success: false, message: 'Yêu cầu đăng nhập để cập nhật lịch học cá nhân.' });
-    }
-
-    query += ' AND mssv = ?';
-    params.push(mssv);
-
-    const [result] = await db.query(query, params);
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy lịch học cần sửa hoặc không có quyền thao tác' });
-    }
-
-    const [rows] = await db.query('SELECT * FROM student_schedules WHERE id = ? AND mssv = ?', [id, mssv]);
-    const updated = rows[0];
-    const direction = scheduleService.parseRoomDirections(updated.phong);
-    const dayNum = scheduleService.getDayNumber(updated.thu);
-
-    const cleanTime = (raw) => {
-      let s = String(raw || 'Ca học').trim();
-      while (/^tiết\s+tiết/i.test(s)) {
-        s = s.replace(/^tiết\s+/i, '');
-      }
-      return s.startsWith('Tiết') || s.includes(':') ? s : `Tiết ${s}`;
-    };
-
-    return res.json({
-      success: true,
-      message: 'Cập nhật lịch học thành công!',
-      data: {
-        id: updated.id,
-        course: updated.ten_hp,
-        code: updated.thu,
-        time: cleanTime(updated.tiet),
-        room: updated.phong,
-        day: updated.thu,
-        dayNum,
-        lecturer: updated.giang_vien || '',
-        direction,
-        isCustom: true,
-        note: updated.ghi_chu || '',
-        type: updated.loai_lich || 'dot_xuat',
-        ngay_hoc: updated.ngay_hoc || null,
-        date: updated.ngay_hoc || null,
-        week_range: updated.week_range || null
-      }
-    });
+    const result = await studentService.updateCustomSchedule(mssv, id, req.body || {});
+    return res.status(result.status).json(result.body);
   } catch (error) {
     console.error('Lỗi cập nhật lịch học thủ công:', error);
     return res.status(500).json({ success: false, message: 'Lỗi cập nhật lịch học: ' + error.message });
@@ -1167,31 +659,8 @@ exports.deleteCustomSchedule = async (req, res) => {
   try {
     const { id } = req.params;
     const mssv = await getMssvFromReq(req);
-
-    if (!id) {
-      return res.status(400).json({ success: false, message: 'Thiếu ID lịch học cần xóa' });
-    }
-
-    let query = 'DELETE FROM student_schedules WHERE id = ?';
-    let params = [id];
-
-    if (mssv && mssv !== 'guest') {
-      // Cho phép xóa nếu thuộc tài khoản MSSV này hoặc là lịch demo/khách
-      query += ' AND (mssv = ? OR mssv = \'guest\')';
-      params.push(mssv);
-    } else {
-      query += ' AND mssv = \'guest\'';
-    }
-
-    const [result] = await db.query(query, params);
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy lịch học cần xóa hoặc không có quyền' });
-    }
-
-    return res.json({
-      success: true,
-      message: 'Đã xóa lịch học thành công!'
-    });
+    const result = await studentService.deleteCustomSchedule(mssv, id);
+    return res.status(result.status).json(result.body);
   } catch (error) {
     console.error('Lỗi xóa lịch học:', error);
     return res.status(500).json({ success: false, message: 'Lỗi xóa lịch học: ' + error.message });

@@ -86,7 +86,7 @@ export const HomeNextClassCard = React.memo(function HomeNextClassCard({
           accessibilityLabel={
             nextClass
               ? `Lớp học tiếp theo: ${nextClass.subject}, tại phòng ${nextClass.room || "chưa rõ"}`
-              : "Không có ca học nào"
+              : "Không có lịch học"
           }
         >
           {/* Row 1: Status Pill Capsule + Tên phòng học */}
@@ -109,7 +109,7 @@ export const HomeNextClassCard = React.memo(function HomeNextClassCard({
                   { color: indicatorColor },
                 ]}
               >
-                {nextClass ? (nextClass.statusLabel || "SẮP DIỄN RA") : "HÔM NAY TRỐNG"}
+                {nextClass ? (nextClass.statusLabel || "SẮP TỚI") : "KHÔNG CÓ LỊCH"}
               </Text>
             </View>
 
@@ -125,7 +125,7 @@ export const HomeNextClassCard = React.memo(function HomeNextClassCard({
           {/* Row 2: Tên môn học + Pill thời gian */}
           <View style={styles.subjectRow}>
             <Text style={[styles.subjectText, isDark && { color: colors.text }]} numberOfLines={1}>
-              {nextClass ? nextClass.subject : "Không có ca học nào"}
+              {nextClass ? nextClass.subject : "Không có lịch học"}
             </Text>
 
             {nextClass?.time ? (

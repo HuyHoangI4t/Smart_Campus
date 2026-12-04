@@ -27,7 +27,7 @@ function AdminShell() {
   const [sidebarMode, setSidebarMode] = useState(
     () => localStorage.getItem('admin_sidebar_mode') || 'vertical'
   );
-  const [zoom, setZoom] = useState(() => localStorage.getItem('admin_ui_zoom') || '80%');
+  const [zoom, setZoom] = useState(() => localStorage.getItem('admin_ui_zoom') || '100%');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [socketConnected, setSocketConnected] = useState(false);
 
@@ -183,6 +183,33 @@ function AdminShell() {
   };
 
   const isMapTab = currentTab === 'locations' || currentTab === 'sos';
+  const pageHeading = {
+    users: {
+      eyebrow: 'CỘNG ĐỒNG',
+      title: 'Người dùng & sinh viên',
+      description: 'Quản lý tài khoản, hồ sơ sinh viên và quyền truy cập hệ thống.',
+    },
+    locations: {
+      eyebrow: 'KHÔNG GIAN SỐ',
+      title: 'Bản đồ khuôn viên',
+      description: 'Quản lý địa điểm, tuyến đường và dữ liệu định vị trong trường.',
+    },
+    sos: {
+      eyebrow: 'AN TOÀN KHUÔN VIÊN',
+      title: 'Trực ban SOS',
+      description: 'Theo dõi cảnh báo và phối hợp hỗ trợ sinh viên theo thời gian thực.',
+    },
+    notifications: {
+      eyebrow: 'TRUYỀN THÔNG',
+      title: 'Trung tâm thông báo',
+      description: 'Soạn, phát hành và quản lý thông tin gửi đến ứng dụng sinh viên.',
+    },
+    feedback: {
+      eyebrow: 'CHĂM SÓC SINH VIÊN',
+      title: 'Ý kiến & phản ánh',
+      description: 'Tiếp nhận, theo dõi và xử lý phản hồi từ cộng đồng sinh viên.',
+    },
+  }[currentTab];
 
   return (
     <>
@@ -195,7 +222,7 @@ function AdminShell() {
         <div id="mainView">
           <div
             id="mainLayout"
-            className={`app-layout ${sidebarMode === 'detached' ? 'mode-detached' : ''}`}
+            className={`app-layout campus-control-shell ${sidebarMode === 'detached' ? 'mode-detached' : ''}`}
           >
             <Sidebar
               user={user}
@@ -222,7 +249,25 @@ function AdminShell() {
                 onLogout={handleLogout}
               />
 
-              <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6">
+              <main className="admin-content flex-1 p-4 sm:p-6 lg:p-8 space-y-6">
+                {pageHeading && (
+                  <div className="admin-page-heading animate-fade-in">
+                    <div>
+                      <p className="admin-page-eyebrow">{pageHeading.eyebrow}</p>
+                      <h1>{pageHeading.title}</h1>
+                      <p className="admin-page-description">{pageHeading.description}</p>
+                    </div>
+                    <div className="admin-page-date">
+                      <span className="admin-page-date-dot" />
+                      <span>{new Date().toLocaleDateString('vi-VN', {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      })}</span>
+                    </div>
+                  </div>
+                )}
                 <DashboardPage
                   isActive={currentTab === 'dashboard'}
                   socketConnected={socketConnected}

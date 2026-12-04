@@ -129,14 +129,38 @@ export function FeedbackPage({
           ) / ratedItems.length
         ).toFixed(1)
       : null;
+  const resolvedCount = feedbackList.filter((item) => item.status === 'Đã giải quyết').length;
+  const inProgressCount = feedbackList.filter((item) => item.status === 'Đang xử lý').length;
+  const waitingCount = Math.max(0, feedbackList.length - resolvedCount - inProgressCount);
 
   return (
-    <section id="tab-feedback" className="space-y-4 animate-fade-in">
+    <section id="tab-feedback" className="admin-feature-page feedback-page space-y-4 animate-fade-in">
+      <div className="page-metric-grid feedback-metric-grid">
+        <div className="page-metric-card">
+          <span className="page-metric-label">Tổng phản ánh</span>
+          <strong>{feedbackList.length.toLocaleString()}</strong>
+          <span className="page-metric-caption">Ý kiến đã gửi</span>
+        </div>
+        <div className="page-metric-card page-metric-waiting">
+          <span className="page-metric-label">Chờ tiếp nhận</span>
+          <strong>{waitingCount.toLocaleString()}</strong>
+          <span className="page-metric-caption">Cần được xem xét</span>
+        </div>
+        <div className="page-metric-card page-metric-progress">
+          <span className="page-metric-label">Đang xử lý</span>
+          <strong>{inProgressCount.toLocaleString()}</strong>
+          <span className="page-metric-caption">Đang được phụ trách</span>
+        </div>
+        <div className="page-metric-card page-metric-resolved">
+          <span className="page-metric-label">Đã giải quyết</span>
+          <strong>{resolvedCount.toLocaleString()}</strong>
+          <span className="page-metric-caption">Đã phản hồi sinh viên</span>
+        </div>
+      </div>
+
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h4 className="font-bold text-sm text-slate-800">
-            Danh Sách Ý Kiến &amp; Phản Ánh Sinh Viên
-          </h4>
+          <h4 className="font-bold text-sm text-slate-800">Hộp thư phản ánh</h4>
           <p className="text-xs text-slate-400">
             Tiếp nhận khiếu nại, góp ý về cơ sở vật chất, giảng dạy và khuôn viên
           </p>
@@ -154,7 +178,14 @@ export function FeedbackPage({
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="data-panel bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="data-panel-heading">
+          <div>
+            <h2>Danh sách phản ánh</h2>
+            <p>Theo dõi nội dung, mức độ hài lòng và tiến độ xử lý</p>
+          </div>
+          <span className="data-panel-count">{feedbackList.length} phản ánh</span>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left admin-table">
             <thead>

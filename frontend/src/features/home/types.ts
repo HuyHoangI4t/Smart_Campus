@@ -16,7 +16,7 @@ export interface NextClassInfo {
   lecturer?: string;
   dayText: string;
   date?: string;
-  status: 'IN_PROGRESS' | 'UPCOMING_TODAY' | 'NEXT_DAY';
+  status: 'IN_PROGRESS' | 'UPCOMING';
   statusLabel: string;
   statusBadgeColor: string;
   isOnline?: boolean;

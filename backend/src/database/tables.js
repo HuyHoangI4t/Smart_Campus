@@ -80,6 +80,7 @@ const TABLE_DEFINITIONS = {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       CONSTRAINT fk_sched_users FOREIGN KEY (mssv) REFERENCES users(mssv) ON UPDATE CASCADE ON DELETE CASCADE,
       INDEX idx_sched_mssv (mssv),
+      INDEX idx_sched_mssv_custom (mssv, is_custom),
       INDEX idx_sched_hocky (hoc_ky)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `,
@@ -308,6 +309,7 @@ async function createAllTables(connection) {
   await safeAddIndex(connection, 'users', 'role', 'idx_users_role');
   await safeAddIndex(connection, 'map_locations', 'category', 'idx_map_category');
   await safeAddIndex(connection, 'student_schedules', 'mssv', 'idx_sched_mssv');
+  await safeAddIndex(connection, 'student_schedules', 'mssv, is_custom', 'idx_sched_mssv_custom');
   await safeAddIndex(connection, 'student_schedules', 'hoc_ky', 'idx_sched_hocky');
   await safeAddIndex(connection, 'student_grades', 'mssv', 'idx_grades_mssv');
   await safeAddIndex(connection, 'student_grades', 'hoc_ky', 'idx_grades_hocky');

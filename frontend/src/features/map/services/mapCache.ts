@@ -1,7 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LocationItem, CampusPath } from "../types";
 import { TAY_NGUYEN_CAMPUS_LOCATIONS } from "../constants";
-import { DEFAULT_CAMPUS_PATHS } from "../campusPaths";
 import { apiGetMapLocations, apiGetCampusPaths } from "../../../services/api";
 
 const LOCATIONS_CACHE_KEY = "@offline_map_locations_v2";
@@ -187,10 +186,13 @@ class MapDataCache {
       }
 
       // 5. Fallback dữ liệu tuyến đường nội bộ: RAM -> Disk -> Mặc định
-      const fallbackPaths =
+      const cachedFallback =
         this.memPaths?.data ||
-        (diskEnvelope && Array.isArray(diskEnvelope.data) && diskEnvelope.data.length > 0 ? diskEnvelope.data : null) ||
-        DEFAULT_CAMPUS_PATHS;
+        (diskEnvelope && Array.isArray(diskEnvelope.data) && diskEnvelope.data.length > 0
+          ? diskEnvelope.data
+          : null);
+      const fallbackPaths = cachedFallback ||
+        (await import("../campusPaths")).DEFAULT_CAMPUS_PATHS;
       this.memPaths = { data: fallbackPaths, timestamp: Date.now() };
       return fallbackPaths;
     })().finally(() => {

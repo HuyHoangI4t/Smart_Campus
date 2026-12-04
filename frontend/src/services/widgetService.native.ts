@@ -4,152 +4,220 @@ import Constants, { ExecutionEnvironment } from "expo-constants";
 import { GradesWidget, GradesWidgetData } from "../widgets/GradesWidget";
 import { ScheduleWidget, ScheduleWidgetData } from "../widgets/ScheduleWidget";
 import { SosWidget } from "../widgets/SosWidget";
+import { buildScheduleWidgetData, isGpsReadyLocation, SosWidgetData } from "../widgets/widgetData";
 
 const GRADES_WIDGET_KEY = "@widget_grades_data";
 const SCHEDULE_WIDGET_KEY = "@widget_schedule_data";
+const AUTH_USER_KEY = "@auth_user";
+const LAST_GPS_KEY = "@last_known_gps";
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
-let requestWidgetUpdate: any = null;
+let requestWidgetUpdate: ((options: {
+  widgetName: string;
+  renderWidget: () => React.ReactElement;
+}) => Promise<void>) | null = null;
 if (!isExpoGo) {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const pkg = require("react-native-android-widget");
     requestWidgetUpdate = pkg.requestWidgetUpdate;
-  } catch (err) {
-    console.warn("react-native-android-widget not loaded:", err);
+  } catch (error) {
+    console.warn("Không thể nạp Android widget runtime:", error);
   }
 }
 
-/**
- * Lưu dữ liệu điểm và cập nhật Widget Điểm Số & Tín Chỉ
- */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readSession(value: unknown) {
+  if (!isRecord(value)) return { isLoggedIn: false, name: "", mssv: "" };
+  const mssv = String(value.mssv || value.masv || "").trim();
+  return {
+    isLoggedIn: Boolean(mssv && mssv !== "guest" && !mssv.includes("@")),
+    name: String(value.ho_ten || value.fullName || "").trim(),
+    mssv,
+  };
+}
+
+async function getSession() {
+  const raw = await getStoredValue(AUTH_USER_KEY);
+  if (!raw) return readSession(null);
+  try {
+    return readSession(JSON.parse(raw));
+  } catch (error) {
+    console.warn("Không thể đọc phiên đăng nhập để cập nhật widget:", error);
+    return readSession(null);
+  }
+}
+
+async function getStoredValue(key: string) {
+  try {
+    return await AsyncStorage.getItem(key);
+  } catch (error) {
+    console.warn(`Không thể đọc AsyncStorage cho widget (${key}):`, error);
+    return null;
+  }
+}
+
+async function getSosWidgetData(): Promise<SosWidgetData> {
+  const [session, rawGps] = await Promise.all([
+    getSession(),
+    getStoredValue(LAST_GPS_KEY),
+  ]);
+  let gpsReady = false;
+  if (rawGps) {
+    try {
+      const location: unknown = JSON.parse(rawGps);
+      gpsReady = isGpsReadyLocation(location);
+    } catch (error) {
+      console.warn("Không thể đọc vị trí GPS đã lưu cho widget SOS:", error);
+    }
+  }
+  return { gpsReady, isLoggedIn: session.isLoggedIn };
+}
+
+function parseGradesWidgetData(raw: string | null): GradesWidgetData | null {
+  if (!raw) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!isRecord(value)) return null;
+    return {
+      gpa4: typeof value.gpa4 === "string" ? value.gpa4 : undefined,
+      gpa10: typeof value.gpa10 === "string" ? value.gpa10 : undefined,
+      totalCredits: Number.isFinite(Number(value.totalCredits)) ? Number(value.totalCredits) : 0,
+      programCredits: Number.isFinite(Number(value.programCredits)) ? Number(value.programCredits) : undefined,
+      rank: typeof value.rank === "string" ? value.rank : undefined,
+      rankColor: typeof value.rankColor === "string" ? value.rankColor : undefined,
+      studentName: typeof value.studentName === "string" ? value.studentName : undefined,
+      mssv: typeof value.mssv === "string" ? value.mssv : undefined,
+      recentCourse: typeof value.recentCourse === "string" ? value.recentCourse : undefined,
+      recentGrade: typeof value.recentGrade === "string" ? value.recentGrade : undefined,
+      isLoggedIn: value.isLoggedIn === true,
+    };
+  } catch (error) {
+    console.warn("Không thể giải mã dữ liệu GradesWidget:", error);
+    return null;
+  }
+}
+
+function parseScheduleWidgetData(raw: string | null): ScheduleWidgetData | null {
+  if (!raw) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!isRecord(value) || typeof value.hasClasses !== "boolean" || typeof value.dateStr !== "string") {
+      return null;
+    }
+    return {
+      hasClasses: value.hasClasses,
+      subjectName: typeof value.subjectName === "string" ? value.subjectName : undefined,
+      room: typeof value.room === "string" ? value.room : undefined,
+      building: typeof value.building === "string" ? value.building : undefined,
+      periodText: typeof value.periodText === "string" ? value.periodText : undefined,
+      timeText: typeof value.timeText === "string" ? value.timeText : undefined,
+      state: value.state === "current" || value.state === "upcoming" ? value.state : "empty",
+      dateStr: value.dateStr,
+      remainingCount: Number.isFinite(Number(value.remainingCount)) ? Number(value.remainingCount) : 0,
+      nextSubjectName: typeof value.nextSubjectName === "string" ? value.nextSubjectName : undefined,
+      nextRoom: typeof value.nextRoom === "string" ? value.nextRoom : undefined,
+      nextPeriod: typeof value.nextPeriod === "string" ? value.nextPeriod : undefined,
+      totalToday: Number.isFinite(Number(value.totalToday)) ? Number(value.totalToday) : 0,
+      isLoggedIn: value.isLoggedIn === true,
+    };
+  } catch (error) {
+    console.warn("Không thể giải mã dữ liệu ScheduleWidget:", error);
+    return null;
+  }
+}
+
 export async function saveGradesForWidget(
   gpaSummary: {
     gpa4?: string | number;
     gpa10?: string | number;
     totalCredits?: number;
+    programCredits?: number;
     rank?: string;
     rankColor?: string;
+    recentCourse?: string;
+    recentGrade?: string;
   } | null,
   studentInfo?: { name?: string; mssv?: string }
 ) {
   try {
-    let sName = studentInfo?.name;
-    let sMssv = studentInfo?.mssv;
-
-    if (!sMssv) {
-      try {
-        const userStr = await AsyncStorage.getItem("@auth_user");
-        if (userStr) {
-          const u = JSON.parse(userStr);
-          sMssv = u.mssv || u.masv || "";
-          sName = sName || u.ho_ten || u.fullName || "";
-        }
-      } catch {}
-    }
-
+    const session = await getSession();
+    const mssv = studentInfo?.mssv || session.mssv;
     const payload: GradesWidgetData = {
-      gpa4: gpaSummary?.gpa4 !== undefined && gpaSummary?.gpa4 !== null ? String(gpaSummary.gpa4) : "--",
-      gpa10: gpaSummary?.gpa10 !== undefined && gpaSummary?.gpa10 !== null ? String(gpaSummary.gpa10) : "--",
-      totalCredits: gpaSummary?.totalCredits !== undefined && gpaSummary?.totalCredits !== null ? Number(gpaSummary.totalCredits) : 0,
+      gpa4: gpaSummary?.gpa4 !== undefined && gpaSummary.gpa4 !== null ? String(gpaSummary.gpa4) : "--",
+      gpa10: gpaSummary?.gpa10 !== undefined && gpaSummary.gpa10 !== null ? String(gpaSummary.gpa10) : "--",
+      totalCredits: Number(gpaSummary?.totalCredits || 0),
+      programCredits: Number(gpaSummary?.programCredits || 130),
       rank: gpaSummary?.rank || "Chưa có",
-      rankColor: gpaSummary?.rankColor || "#10B981",
-      studentName: sName || "Sinh viên",
-      mssv: sMssv || "",
-      updatedAt: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
+      rankColor: gpaSummary?.rankColor || "#64748B",
+      recentCourse: gpaSummary?.recentCourse || "",
+      recentGrade: gpaSummary?.recentGrade || "",
+      studentName: studentInfo?.name || session.name || "Sinh viên",
+      mssv,
+      isLoggedIn: Boolean(mssv && mssv !== "guest" && !mssv.includes("@")),
     };
 
     await AsyncStorage.setItem(GRADES_WIDGET_KEY, JSON.stringify(payload));
-
-    // Yêu cầu Android cập nhật giao diện widget ngay lập tức
     if (requestWidgetUpdate) {
       await requestWidgetUpdate({
         widgetName: "GradesWidget",
         renderWidget: () => React.createElement(GradesWidget, { data: payload }),
       });
     }
-  } catch (err) {
-    console.warn("Lỗi cập nhật GradesWidget:", err);
+  } catch (error) {
+    console.warn("Lỗi cập nhật GradesWidget:", error);
   }
 }
 
-/**
- * Lưu dữ liệu thời khóa biểu và cập nhật Widget Lịch Học Hôm Nay
- */
-export async function saveScheduleForWidget(
-  todayClasses: any[] = []
-) {
+export async function saveScheduleForWidget(todayClasses: unknown[] = []) {
   try {
-    const now = new Date();
-    const dayNames = ["CN", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const dateStr = `${dayNames[now.getDay()]}, ${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
-
-    let payload: ScheduleWidgetData;
-
-    if (Array.isArray(todayClasses) && todayClasses.length > 0) {
-      const first = todayClasses[0];
-      payload = {
-        hasClasses: true,
-        subjectName: first.ten_hoc_phan || first.ten_hp || first.subject || first.course || "Học phần chưa đặt tên",
-        courseName: first.ten_hoc_phan || first.ten_hp || first.subject || first.course || "Học phần chưa đặt tên",
-        room: first.phong || first.room || "Phòng học",
-        periodText: first.tiet ? (String(first.tiet).startsWith("Tiết") ? String(first.tiet) : `Tiết ${first.tiet}`) : "Theo TKB",
-        lecturer: first.giang_vien || first.lecturer || "",
-        dateStr,
-        remainingCount: todayClasses.length - 1,
-        totalToday: todayClasses.length,
-      };
-    } else {
-      payload = {
-        hasClasses: false,
-        dateStr,
-        totalToday: 0,
-      };
-    }
+    const session = await getSession();
+    const payload: ScheduleWidgetData = {
+      ...buildScheduleWidgetData(todayClasses),
+      isLoggedIn: session.isLoggedIn,
+    };
 
     await AsyncStorage.setItem(SCHEDULE_WIDGET_KEY, JSON.stringify(payload));
-
     if (requestWidgetUpdate) {
       await requestWidgetUpdate({
         widgetName: "ScheduleWidget",
         renderWidget: () => React.createElement(ScheduleWidget, { data: payload }),
       });
     }
-  } catch (err) {
-    console.warn("Lỗi cập nhật ScheduleWidget:", err);
+  } catch (error) {
+    console.warn("Lỗi cập nhật ScheduleWidget:", error);
   }
 }
 
-/**
- * Đồng bộ tất cả widget màn hình chính cùng lúc
- */
 export async function syncAllWidgets() {
   if (!requestWidgetUpdate) return;
   try {
-    // 1. Grades Widget
-    const rawGrades = await AsyncStorage.getItem(GRADES_WIDGET_KEY);
-    const gradesData: GradesWidgetData | null = rawGrades ? JSON.parse(rawGrades) : null;
+    const [session, rawGrades, rawSchedule, sosData] = await Promise.all([
+      getSession(),
+      getStoredValue(GRADES_WIDGET_KEY),
+      getStoredValue(SCHEDULE_WIDGET_KEY),
+      getSosWidgetData(),
+    ]);
+    const gradesData = session.isLoggedIn ? parseGradesWidgetData(rawGrades) : null;
+    const scheduleData = session.isLoggedIn ? parseScheduleWidgetData(rawSchedule) : null;
+
     await requestWidgetUpdate({
       widgetName: "GradesWidget",
-      renderWidget: () => React.createElement(GradesWidget, { data: gradesData }),
+      renderWidget: () => React.createElement(GradesWidget, { data: gradesData, isLoggedIn: session.isLoggedIn }),
     });
-
-    // 2. Schedule Widget
-    const rawSched = await AsyncStorage.getItem(SCHEDULE_WIDGET_KEY);
-    const schedData: ScheduleWidgetData | null = rawSched ? JSON.parse(rawSched) : null;
     await requestWidgetUpdate({
       widgetName: "ScheduleWidget",
-      renderWidget: () => React.createElement(ScheduleWidget, { data: schedData }),
+      renderWidget: () => React.createElement(ScheduleWidget, { data: scheduleData, isLoggedIn: session.isLoggedIn }),
     });
-
-    // 3. SOS Widget
     await requestWidgetUpdate({
       widgetName: "SosWidget",
-      renderWidget: () => React.createElement(SosWidget, null),
+      renderWidget: () => React.createElement(SosWidget, { data: sosData }),
     });
-  } catch (err) {
-    console.warn("Lỗi đồng bộ syncAllWidgets:", err);
+  } catch (error) {
+    console.warn("Lỗi đồng bộ widgets:", error);
   }
 }

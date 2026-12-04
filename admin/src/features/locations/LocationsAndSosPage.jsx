@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ShieldAlert,
   MapPin,
+  List,
   RefreshCw,
   ShieldCheck,
   PhoneCall,
@@ -16,7 +17,6 @@ import {
   Edit3,
 } from 'lucide-react';
 import AdminAPI from '../../services/api';
-import { subscribeSocketEvent } from '../../services/socketService';
 import { useToast } from '../../context/ToastContext';
 import {
   LOCATION_CATEGORIES,
@@ -30,6 +30,7 @@ import { SosMapCard } from './SosMapCard';
 import { LocationModal } from './LocationModal';
 import { SavePathModal } from './SavePathModal';
 import { ManagePathsModal } from './ManagePathsModal';
+import { useLocationsAndSosData } from './useLocationsAndSosData';
 
 export function LocationsAndSosPage({
   isActive,
@@ -47,16 +48,32 @@ export function LocationsAndSosPage({
   const campusMapRef = useRef(null);
   const sosMapRef = useRef(null);
 
-  // Core data states
-  const [locations, setLocations] = useState([]);
-  const [paths, setPaths] = useState([]);
-  const [sosAlerts, setSosAlerts] = useState([]);
+  const [subTab, setSubTab] = useState('sos'); // 'locations' | 'sos'
+  const [workspaceView, setWorkspaceView] = useState('map'); // 'map' | 'list'
 
-  // Filters & Sub-tab
-  const [subTab, setSubTab] = useState('locations'); // 'locations' | 'sos'
-  const [locSearch, setLocSearch] = useState('');
-  const [locCategory, setLocCategory] = useState('Tất cả');
-  const [sosFilter, setSosFilter] = useState('all'); // 'all' | 'active' | 'resolved'
+  const {
+    locations,
+    paths,
+    sosAlerts,
+    locSearch,
+    setLocSearch,
+    locCategory,
+    setLocCategory,
+    sosFilter,
+    setSosFilter,
+    loadLocations,
+    loadCampusPaths,
+    loadSosAlerts,
+    filteredLocations,
+    displayedAlerts,
+    activeSosCount,
+  } = useLocationsAndSosData({
+    isActive,
+    initialSearchQuery,
+    refreshSignal,
+    onLocationsCountChange,
+    onUnresolvedSosCountChange,
+  });
 
   // Location Modal & Picking Coords States
   const [locationModalOpen, setLocationModalOpen] = useState(false);
@@ -74,64 +91,27 @@ export function LocationsAndSosPage({
   const [savePathModalOpen, setSavePathModalOpen] = useState(false);
   const [managePathsModalOpen, setManagePathsModalOpen] = useState(false);
 
-  const loadLocations = useCallback(async () => {
-    try {
-      const res = await AdminAPI.getLocations();
-      if (!res.success) throw new Error(res.message);
-      const list = res.locations || [];
-      setLocations(list);
-      onLocationsCountChange?.(list.length);
-    } catch (err) {
-      showToast('Không thể tải địa điểm: ' + err.message, 'error');
-    }
-  }, [onLocationsCountChange, showToast]);
-
-  const loadCampusPaths = useCallback(async () => {
-    try {
-      const res = await AdminAPI.getPaths();
-      if (res && res.success) {
-        setPaths(res.paths || []);
-      }
-    } catch (err) {
-      console.warn('Lỗi tải danh sách lối đi nội bộ:', err);
-    }
-  }, []);
-
-  const loadSosAlerts = useCallback(async () => {
-    try {
-      const res = await AdminAPI.getSosAlerts();
-      if (!res.success) throw new Error(res.message);
-      const list = res.alerts || [];
-      setSosAlerts(list);
-      const activeCount = list.filter((a) => !isSosResolved(a)).length;
-      onUnresolvedSosCountChange?.(activeCount);
-    } catch (err) {
-      showToast('Không thể tải cảnh báo SOS: ' + err.message, 'error');
-    }
-  }, [onUnresolvedSosCountChange, showToast]);
-
-  // Load initial data when page is active or refreshed
+  // Refresh map sizes when the locations tab becomes visible.
   useEffect(() => {
     if (isActive) {
-      loadLocations();
-      loadCampusPaths();
-      loadSosAlerts();
       campusMapRef.current?.invalidateSize();
       sosMapRef.current?.invalidateSize();
     }
-  }, [isActive, refreshSignal, loadLocations, loadCampusPaths, loadSosAlerts]);
+  }, [isActive, refreshSignal]);
 
   // Đồng bộ chế độ xem phụ khi chuyển sang tab 'locations' hoặc 'sos'
   useEffect(() => {
     if (!isActive) return;
     if (requestedViewMode === 'sos') {
       setSubTab('sos');
+      setWorkspaceView('map');
       setTimeout(() => {
         sosMapRef.current?.invalidateSize();
         sosMapRef.current?.scrollIntoView();
       }, 220);
     } else if (requestedViewMode === 'locations') {
-      setSubTab('locations');
+      setSubTab('sos');
+      setWorkspaceView('map');
     }
   }, [isActive, requestedViewMode]);
 
@@ -139,76 +119,12 @@ export function LocationsAndSosPage({
   useEffect(() => {
     if (isActive && focusAlertRequest?.id) {
       setSubTab('sos');
+      setWorkspaceView('map');
       setTimeout(() => {
         sosMapRef.current?.focusAlert(focusAlertRequest.id);
       }, 260);
     }
   }, [isActive, focusAlertRequest]);
-
-  // Nhận từ khóa tìm kiếm toàn cục
-  useEffect(() => {
-    if (initialSearchQuery !== undefined && initialSearchQuery !== '') {
-      setLocSearch(initialSearchQuery);
-    }
-  }, [initialSearchQuery]);
-
-  // Realtime Socket.IO cho SOS Alerts
-  useEffect(() => {
-    const unsub1 = subscribeSocketEvent('new_sos', () => {
-      if (AdminAPI.getToken()) loadSosAlerts();
-    });
-    const unsub2 = subscribeSocketEvent('sos_status_changed', () => {
-      if (AdminAPI.getToken()) loadSosAlerts();
-    });
-    const unsub3 = subscribeSocketEvent('sos_deleted', () => {
-      if (AdminAPI.getToken()) loadSosAlerts();
-    });
-    return () => {
-      unsub1();
-      unsub2();
-      unsub3();
-    };
-  }, [loadSosAlerts]);
-
-  // Filtered Locations
-  const filteredLocations = useMemo(() => {
-    const q = locSearch.toLowerCase().trim();
-    return locations.filter((loc) => {
-      if (locCategory !== 'Tất cả') {
-        if (locCategory === 'WC') {
-          const lCat = (loc.category || '').toLowerCase();
-          const lName = (loc.name || '').toLowerCase();
-          const lDesc = (loc.description || '').toLowerCase();
-          if (lCat !== 'wc' && !lName.includes('wc') && !lDesc.includes('vệ sinh')) {
-            return false;
-          }
-        } else if (loc.category !== locCategory) {
-          return false;
-        }
-      }
-
-      if (q) {
-        const text = `${loc.name || ''} ${loc.building || ''} ${loc.floor || ''} ${loc.category || ''} ${loc.description || ''}`.toLowerCase();
-        if (!text.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [locations, locSearch, locCategory]);
-
-  // Filtered SOS Alerts
-  const displayedAlerts = useMemo(() => {
-    return sosAlerts.filter((a) => {
-      const resolved = isSosResolved(a);
-      if (sosFilter === 'active') return !resolved;
-      if (sosFilter === 'resolved') return resolved;
-      return true;
-    });
-  }, [sosAlerts, sosFilter]);
-
-  const activeSosCount = useMemo(
-    () => sosAlerts.filter((a) => !isSosResolved(a)).length,
-    [sosAlerts]
-  );
 
   // ─────────────────────────────────────────────────────────────
   // HANDLERS: COORDINATE PICKING & LOCATION CRUD
@@ -258,12 +174,25 @@ export function LocationsAndSosPage({
 
   const handleStartQuickMoveLocation = (loc) => {
     setEditingLocation(loc);
-    startPickingCoordinates(loc.id, loc);
+    setWorkspaceView('map');
+    setTimeout(() => startPickingCoordinates(loc.id, loc), 150);
   };
 
   const handlePickCoordsFromModal = (formData) => {
     setLocationModalOpen(false);
-    startPickingCoordinates(editingLocation?.id || null, formData);
+    setWorkspaceView('map');
+    setTimeout(() => startPickingCoordinates(editingLocation?.id || null, formData), 150);
+  };
+
+  const focusLocationOnMap = (locationId) => {
+    setWorkspaceView('map');
+    setTimeout(() => campusMapRef.current?.focusLocation(locationId), 150);
+  };
+
+  const focusAlertOnMap = (alertId) => {
+    setSubTab('sos');
+    setWorkspaceView('map');
+    setTimeout(() => sosMapRef.current?.focusAlert(alertId), 150);
   };
 
   const handleConfirmSavePickedCoords = async () => {
@@ -579,120 +508,171 @@ export function LocationsAndSosPage({
     stagedFormData?.name ||
     pickingTargetLoc?.name ||
     (pickingTargetId ? `Địa điểm #${pickingTargetId}` : 'Địa điểm mới');
+  const resolvedSosCount = sosAlerts.length - activeSosCount;
 
   return (
-    <section id="tab-locations" className="space-y-5 animate-fade-in">
-      {/* HÀNG TRÊN: 2 BẢN ĐỒ CẠNH NHAU */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-        <CampusMapCard
-          ref={campusMapRef}
-          locations={locations}
-          filteredLocations={filteredLocations}
-          categoryFilter={locCategory}
-          paths={paths}
-          isPickingMode={isPickingMode}
-          pickingTargetName={pickingTargetName}
-          pickingTargetId={pickingTargetId}
-          pickedCoords={pickedCoords}
-          onPickedCoordsChange={setPickedCoords}
-          onConfirmSavePickedCoords={handleConfirmSavePickedCoords}
-          onCancelPickingCoords={cancelPickingCoords}
-          isDrawingPathMode={isDrawingPathMode}
-          drawingBranches={drawingBranches}
-          currentBranchIndex={currentBranchIndex}
-          onToggleDrawPathMode={handleToggleDrawPathMode}
-          onAddPointToDrawing={handleAddPointToDrawing}
-          onSwitchDrawingBranch={handleSwitchDrawingBranch}
-          onStartNewBranch={handleStartNewBranch}
-          onUndoLastPathPoint={handleUndoLastPathPoint}
-          onConfirmDeleteDrawingBranch={handleConfirmDeleteDrawingBranch}
-          onOpenSavePathModal={handleOpenSavePathModal}
-          onCancelDrawPathMode={() => {
-            setIsDrawingPathMode(false);
-            setEditingPath(null);
-            setDrawingBranches([[]]);
-            setCurrentBranchIndex(0);
-          }}
-          onOpenCreateLocation={handleOpenCreateLocation}
-          onStartQuickMoveLocation={handleStartQuickMoveLocation}
-          onOpenEditLocation={handleOpenEditLocation}
-          onDeleteLocation={handleDeleteLocation}
-          onOpenManagePaths={() => setManagePathsModalOpen(true)}
-          onEditSavedPath={handleEditSavedPath}
-          onDeleteSavedPath={handleDeleteSavedPath}
-          zoom={zoom}
-          isActive={isActive}
-        />
-
-        <SosMapCard
-          ref={sosMapRef}
-          alerts={sosAlerts}
-          locations={locations}
-          filter={sosFilter}
-          onFilterChange={setSosFilter}
-          onRefreshAlerts={loadSosAlerts}
-          onConfirmResolve={handleConfirmResolveSos}
-          zoom={zoom}
-          isActive={isActive}
-        />
+    <section id="tab-locations" className="admin-feature-page locations-page space-y-5 animate-fade-in">
+      <div className="page-metric-grid locations-metric-grid">
+        <div className="page-metric-card page-metric-map">
+          <span className="page-metric-label">Địa điểm khuôn viên</span>
+          <strong>{locations.length.toLocaleString()}</strong>
+          <span className="page-metric-caption">Mốc được quản lý trên bản đồ</span>
+        </div>
+        <div className="page-metric-card">
+          <span className="page-metric-label">Tuyến đường</span>
+          <strong>{paths.length.toLocaleString()}</strong>
+          <span className="page-metric-caption">Lối đi và đường nội bộ</span>
+        </div>
+        <div className="page-metric-card page-metric-alert">
+          <span className="page-metric-label">SOS cần hỗ trợ</span>
+          <strong>{activeSosCount.toLocaleString()}</strong>
+          <span className="page-metric-caption">Cảnh báo chưa được xử lý</span>
+        </div>
+        <div className="page-metric-card page-metric-resolved">
+          <span className="page-metric-label">SOS đã xử lý</span>
+          <strong>{Math.max(0, resolvedSosCount).toLocaleString()}</strong>
+          <span className="page-metric-caption">Trong {sosAlerts.length} cảnh báo</span>
+        </div>
       </div>
 
-      {/* HÀNG DƯỚI: BẢNG DỮ LIỆU SOS & ĐỊA ĐIỂM */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        {/* Thanh điều hướng Sub-tabs */}
-        <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-50/70">
-          <div className="flex items-center gap-1.5 bg-slate-200/70 p-1 rounded-xl w-full sm:w-auto">
+      <div className="map-workspace-switcher">
+        <div className="map-workspace-copy">
+          <span className="map-workspace-kicker">TRUNG TÂM BẢN ĐỒ</span>
+          <h2>
+            {workspaceView === 'list'
+              ? subTab === 'sos'
+                ? 'Danh sách cảnh báo SOS'
+                : 'Danh sách địa điểm'
+              : subTab === 'sos'
+                ? 'Điều phối cứu hộ SOS'
+                : 'Quản lý khuôn viên'}
+          </h2>
+          <p>
+            {workspaceView === 'list'
+              ? subTab === 'sos'
+                ? 'Xem và xử lý từng yêu cầu cứu trợ.'
+                : 'Tìm kiếm, định vị và cập nhật địa điểm.'
+              : subTab === 'sos'
+                ? 'Theo dõi vị trí cảnh báo và xử lý yêu cầu hỗ trợ.'
+                : 'Chỉnh sửa địa điểm, tọa độ và tuyến đường trong trường.'}
+          </p>
+        </div>
+        <div className="map-workspace-navigation">
+          <div className="map-workspace-tabs" role="tablist" aria-label="Chọn khu vực quản lý">
+            <button
+              type="button"
+              id="panelTabBtn-locations"
+              role="tab"
+              aria-selected={subTab === 'locations'}
+              onClick={() => setSubTab('locations')}
+              className={subTab === 'locations' ? 'active' : ''}
+            >
+              <MapPin className="w-4 h-4" />
+              <span>Khuôn viên</span>
+              <span id="panelLocationsBadge" className="map-workspace-count">{locations.length}</span>
+            </button>
             <button
               type="button"
               id="panelTabBtn-sos"
+              role="tab"
+              aria-selected={subTab === 'sos'}
               onClick={() => setSubTab('sos')}
-              className={`flex-1 sm:flex-initial py-2 px-3.5 rounded-lg text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
-                subTab === 'sos'
-                  ? 'font-bold bg-white text-red-600 shadow-xs'
-                  : 'font-semibold text-slate-600 hover:text-slate-900'
-              }`}
+              className={`map-workspace-sos ${subTab === 'sos' ? 'active' : ''}`}
             >
-              <ShieldAlert className="w-4 h-4 text-red-600" />
-              <span>Báo Động Cứu Hộ SOS 24/7</span>
+              <ShieldAlert className="w-4 h-4" />
+              <span>Trực ban SOS</span>
               {activeSosCount > 0 && (
-                <span
-                  id="panelSosBadge"
-                  className="px-2 py-0.5 bg-red-600 text-white rounded-full text-[10px] font-extrabold animate-pulse"
-                >
+                <span id="panelSosBadge" className="map-workspace-count map-workspace-alert-count">
                   {activeSosCount}
                 </span>
               )}
             </button>
-
+          </div>
+          <div className="map-workspace-view-tabs" role="tablist" aria-label="Chọn chế độ xem">
             <button
               type="button"
-              id="panelTabBtn-locations"
-              onClick={() => setSubTab('locations')}
-              className={`flex-1 sm:flex-initial py-2 px-3.5 rounded-lg text-xs transition flex items-center justify-center gap-2 cursor-pointer ${
-                subTab === 'locations'
-                  ? 'font-bold bg-white text-emerald-700 shadow-xs'
-                  : 'font-semibold text-slate-600 hover:text-slate-900'
-              }`}
+              id="mapWorkspaceViewMap"
+              role="tab"
+              aria-selected={workspaceView === 'map'}
+              onClick={() => setWorkspaceView('map')}
+              className={workspaceView === 'map' ? 'active' : ''}
             >
-              <MapPin className="w-4 h-4 text-emerald-600" />
-              <span>Quản Lý Địa Điểm Khuôn Viên</span>
-              <span
-                id="panelLocationsBadge"
-                className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold"
-              >
-                {locations.length}
-              </span>
+              <MapIcon className="w-4 h-4" />
+              <span>Bản đồ</span>
+            </button>
+            <button
+              type="button"
+              id="mapWorkspaceViewList"
+              role="tab"
+              aria-selected={workspaceView === 'list'}
+              onClick={() => setWorkspaceView('list')}
+              className={workspaceView === 'list' ? 'active' : ''}
+            >
+              <List className="w-4 h-4" />
+              <span>Danh sách</span>
             </button>
           </div>
-
-          <div className="text-xs text-slate-500 flex items-center gap-2 justify-end">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200 rounded-full text-[11px] font-medium shadow-2xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Đồng bộ GPS &amp; Dữ liệu thời gian thực
-            </span>
-          </div>
         </div>
+      </div>
 
+      {workspaceView === 'map' && <div className="locations-map-grid">
+        {subTab === 'locations' ? (
+          <CampusMapCard
+            ref={campusMapRef}
+            locations={locations}
+            filteredLocations={filteredLocations}
+            categoryFilter={locCategory}
+            paths={paths}
+            isPickingMode={isPickingMode}
+            pickingTargetName={pickingTargetName}
+            pickingTargetId={pickingTargetId}
+            pickedCoords={pickedCoords}
+            onPickedCoordsChange={setPickedCoords}
+            onConfirmSavePickedCoords={handleConfirmSavePickedCoords}
+            onCancelPickingCoords={cancelPickingCoords}
+            isDrawingPathMode={isDrawingPathMode}
+            drawingBranches={drawingBranches}
+            currentBranchIndex={currentBranchIndex}
+            onToggleDrawPathMode={handleToggleDrawPathMode}
+            onAddPointToDrawing={handleAddPointToDrawing}
+            onSwitchDrawingBranch={handleSwitchDrawingBranch}
+            onStartNewBranch={handleStartNewBranch}
+            onUndoLastPathPoint={handleUndoLastPathPoint}
+            onConfirmDeleteDrawingBranch={handleConfirmDeleteDrawingBranch}
+            onOpenSavePathModal={handleOpenSavePathModal}
+            onCancelDrawPathMode={() => {
+              setIsDrawingPathMode(false);
+              setEditingPath(null);
+              setDrawingBranches([[]]);
+              setCurrentBranchIndex(0);
+            }}
+            onOpenCreateLocation={handleOpenCreateLocation}
+            onStartQuickMoveLocation={handleStartQuickMoveLocation}
+            onOpenEditLocation={handleOpenEditLocation}
+            onDeleteLocation={handleDeleteLocation}
+            onOpenManagePaths={() => setManagePathsModalOpen(true)}
+            onEditSavedPath={handleEditSavedPath}
+            onDeleteSavedPath={handleDeleteSavedPath}
+            zoom={zoom}
+            isActive={isActive}
+          />
+        ) : (
+          <SosMapCard
+            ref={sosMapRef}
+            alerts={sosAlerts}
+            locations={locations}
+            filter={sosFilter}
+            onFilterChange={setSosFilter}
+            onRefreshAlerts={loadSosAlerts}
+            onConfirmResolve={handleConfirmResolveSos}
+            zoom={zoom}
+            isActive={isActive}
+          />
+        )}
+      </div>}
+
+      {/* HÀNG DƯỚI: BẢNG DỮ LIỆU SOS & ĐỊA ĐIỂM */}
+      {workspaceView === 'list' && <div className="locations-list-panel bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
         {/* BẢNG 1: TRỰC BAN CỨU HỘ SOS KHẨN CẤP */}
         {subTab === 'sos' && (
           <div id="panelContent-sos">
@@ -824,7 +804,7 @@ export function LocationsAndSosPage({
                               <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   type="button"
-                                  onClick={() => sosMapRef.current?.focusAlert(a.id)}
+                                  onClick={() => focusAlertOnMap(a.id)}
                                   className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 px-2 py-0.5 rounded border border-red-200 transition cursor-pointer"
                                 >
                                   <Crosshair className="w-3 h-3" /> Xem trên bản đồ SOS
@@ -999,7 +979,7 @@ export function LocationsAndSosPage({
                               />
                               <div>
                                 <span
-                                  onClick={() => campusMapRef.current?.focusLocation(loc.id)}
+                                  onClick={() => focusLocationOnMap(loc.id)}
                                   className="font-bold text-slate-900 text-sm hover:text-brand-800 cursor-pointer block"
                                 >
                                   {loc.name}
@@ -1035,7 +1015,7 @@ export function LocationsAndSosPage({
                           <td className="p-4 font-mono text-xs text-slate-600 whitespace-nowrap">
                             <button
                               type="button"
-                              onClick={() => campusMapRef.current?.focusLocation(loc.id)}
+                              onClick={() => focusLocationOnMap(loc.id)}
                               title="Nhấp để xem trên bản đồ"
                               className="px-2 py-1 bg-slate-100 hover:bg-blue-50 hover:text-brand-800 rounded-lg transition inline-flex items-center gap-1 cursor-pointer"
                             >
@@ -1057,7 +1037,7 @@ export function LocationsAndSosPage({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => campusMapRef.current?.focusLocation(loc.id)}
+                                onClick={() => focusLocationOnMap(loc.id)}
                                 title="Định vị trên bản đồ"
                                 className="p-2 text-slate-500 hover:text-brand-800 hover:bg-slate-100 rounded-lg transition cursor-pointer"
                               >
@@ -1090,7 +1070,7 @@ export function LocationsAndSosPage({
             </div>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* Modals */}
       <LocationModal

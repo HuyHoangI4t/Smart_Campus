@@ -79,7 +79,7 @@ export function getDayNameFromNum(num: number): string {
 function buildNextClassInfo(
   c: any,
   dayText: string,
-  status: 'IN_PROGRESS' | 'UPCOMING_TODAY' | 'NEXT_DAY',
+  status: 'IN_PROGRESS' | 'UPCOMING',
   statusLabel: string,
   statusBadgeColor: string
 ): NextClassInfo {
@@ -123,14 +123,50 @@ function buildNextClassInfo(
   };
 }
 
-export function computeNextClass(rawSchedules: any[]): NextClassInfo | null {
+function parseScheduleDate(value: unknown): Date | null {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return new Date(value.getFullYear(), value.getMonth(), value.getDate());
+  }
+  if (typeof value !== "string") return null;
+
+  const dmy = value.match(/(?:^|\D)(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\D|$)/);
+  if (dmy) {
+    return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+  }
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) {
+    return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+  }
+  return null;
+}
+
+function getScheduleDate(schedule: any, dayNum: number, now: Date, endMinutes: number): Date | null {
+  if (dayNum === 1 || dayNum === 7) return null;
+
+  const date = parseScheduleDate(schedule.date || schedule.ngay_hoc);
+  if (date) return date;
+
+  const weekStart = parseScheduleDate(schedule.weekRange || schedule.week_range);
+  if (weekStart) {
+    const weekdayOffset = dayNum === 1 ? 6 : dayNum - 2;
+    weekStart.setDate(weekStart.getDate() + weekdayOffset);
+    return weekStart;
+  }
+
+  const targetJsDay = dayNum === 1 ? 0 : dayNum - 1;
+  const daysUntilClass = (targetJsDay - now.getDay() + 7) % 7;
+  const classDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilClass);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  if (daysUntilClass === 0 && nowMinutes > endMinutes) {
+    classDate.setDate(classDate.getDate() + 7);
+  }
+  return classDate;
+}
+
+export function computeNextClass(rawSchedules: any[], now = new Date()): NextClassInfo | null {
   if (!rawSchedules || rawSchedules.length === 0) return null;
 
-  const now = new Date();
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
-  const jsDay = now.getDay();
-  const todayNum = jsDay === 0 ? 1 : jsDay + 1; // 1 (CN), 2 (T2), ..., 7 (T7)
-  const tomorrowNum = (todayNum % 7) + 1; // Thứ ngày mai (1..7)
 
   const normalized = rawSchedules.map((item, idx) => {
     let dayNum = item.dayNum;
@@ -183,80 +219,48 @@ export function computeNextClass(rawSchedules: any[]): NextClassInfo | null {
       lecturer: item.lecturer || item.giang_vien || "",
       note: item.note || item.ghi_chu || "",
       direction: item.direction,
+      weekRange: item.weekRange || item.week_range,
     };
   });
 
-  // 1. Kiểm tra các môn của NGÀY HÔM NAY (todayNum)
-  const todayClasses = normalized
-    .filter((c) => c.dayNum === todayNum)
-    .sort((a, b) => a.startMinutes - b.startMinutes);
+  const nowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const candidates = normalized
+    .map((schedule) => ({
+      schedule,
+      classDate: getScheduleDate(schedule, schedule.dayNum, now, schedule.endMinutes),
+    }))
+    .filter((entry) => {
+      if (!entry.classDate || entry.classDate.getDay() === 0 || entry.classDate.getDay() === 6) {
+        return false;
+      }
+      if (entry.classDate < nowDate) return false;
+      return entry.classDate.getTime() !== nowDate.getTime() || currentMinutes <= entry.schedule.endMinutes;
+    })
+    .sort((a, b) => {
+      const dateDiff = a.classDate!.getTime() - b.classDate!.getTime();
+      return dateDiff || a.schedule.startMinutes - b.schedule.startMinutes;
+    });
 
-  // 1A. Môn ĐANG TRONG GIỜ HỌC
-  const inProgressClass = todayClasses.find(
-    (c) => currentMinutes >= c.startMinutes && currentMinutes <= c.endMinutes
+  const next = candidates[0];
+  if (!next) return null;
+
+  const isToday = next.classDate!.getTime() === nowDate.getTime();
+  const isInProgress =
+    isToday &&
+    currentMinutes >= next.schedule.startMinutes &&
+    currentMinutes <= next.schedule.endMinutes;
+  const classDayNum = next.classDate!.getDay() === 0 ? 1 : next.classDate!.getDay() + 1;
+  const dayName = getDayNameFromNum(classDayNum);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const dayText = isToday
+    ? "Hôm nay"
+    : `${dayName}, ${pad(next.classDate!.getDate())}/${pad(next.classDate!.getMonth() + 1)}`;
+
+  return buildNextClassInfo(
+    next.schedule,
+    dayText,
+    isInProgress ? "IN_PROGRESS" : "UPCOMING",
+    isInProgress ? "ĐANG HỌC" : "SẮP TỚI",
+    isInProgress ? "#10B981" : "#3B82F6"
   );
-  if (inProgressClass) {
-    return buildNextClassInfo(
-      inProgressClass,
-      "Hôm nay",
-      "IN_PROGRESS",
-      "ĐANG TRONG GIỜ HỌC",
-      "#10B981"
-    );
-  }
-
-  // 1B. Hôm nay còn môn chưa học (Lớp kế tiếp hôm nay)
-  const upcomingTodayClass = todayClasses.find(
-    (c) => currentMinutes < c.startMinutes
-  );
-  if (upcomingTodayClass) {
-    return buildNextClassInfo(
-      upcomingTodayClass,
-      "Hôm nay",
-      "UPCOMING_TODAY",
-      "LỚP HỌC KẾ TIẾP",
-      "#3B82F6"
-    );
-  }
-
-  // 2. NẾU ĐÃ HẾT GIỜ HỌC HÔM NAY HOẶC HÔM NAY KHÔNG CÓ LỊCH:
-  // ƯU TIÊN HIỂN THỊ NGÀY MAI
-  const tomorrowClasses = normalized
-    .filter((c) => c.dayNum === tomorrowNum)
-    .sort((a, b) => a.startMinutes - b.startMinutes);
-
-  if (tomorrowClasses.length > 0) {
-    const firstTomorrowClass = tomorrowClasses[0];
-    const tomorrowDayName = getDayNameFromNum(tomorrowNum);
-    return buildNextClassInfo(
-      firstTomorrowClass,
-      "Ngày mai",
-      "NEXT_DAY",
-      `NGÀY MAI (${tomorrowDayName.toUpperCase()})`,
-      "#A855F7"
-    );
-  }
-
-  // 3. Nếu ngày mai không có tiết, tìm ngày tiếp theo gần nhất
-  for (let offset = 2; offset <= 7; offset++) {
-    const nextDayNum = ((todayNum - 1 + offset) % 7) + 1;
-    const nextDayClasses = normalized
-      .filter((c) => c.dayNum === nextDayNum)
-      .sort((a, b) => a.startMinutes - b.startMinutes);
-
-    if (nextDayClasses.length > 0) {
-      const firstClassNextDay = nextDayClasses[0];
-      const dayName = getDayNameFromNum(nextDayNum);
-
-      return buildNextClassInfo(
-        firstClassNextDay,
-        dayName,
-        "NEXT_DAY",
-        `LỊCH HỌC ${dayName.toUpperCase()}`,
-        "#8B5CF6"
-      );
-    }
-  }
-
-  return null;
 }

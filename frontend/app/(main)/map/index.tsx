@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from "react";
-import { View, Platform, Linking, Keyboard, InteractionManager } from "react-native";
+import { View, Text, Platform, Linking, Keyboard, InteractionManager } from "react-native";
 import { WebView } from "react-native-webview";
 //import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useFocusEffect } from "expo-router";
@@ -19,11 +19,9 @@ import {
   TNU_CAMPUS_CENTER,
   TNU_CAMPUS_GATES,
   TNU_OSM_WAY_241971731_BOUNDARY,
-  DEFAULT_CAMPUS_PATHS,
   HOUSE_NUM_TO_ID,
   parseCampusRoom,
   findLocationByRoomOrQuery,
-  generateLeafletMapHtml,
   MapSearchBar,
   MapControlsOverlay,
   MapLocationDetailCard,
@@ -33,6 +31,7 @@ import {
   useMapGps,
   useMapData,
 } from "../../../src/features/map";
+import { loadLeafletMapHtml } from "../../../src/features/map/lazyLeaflet";
 
 // Tái xuất các kiểu dữ liệu và hằng số để tương thích ngược 100% với các màn hình khác
 export type { LocationItem, CampusPath, CampusGate };
@@ -69,6 +68,14 @@ export default function MapScreen() {
       webViewRef.current?.postMessage(serialized);
     }
   }, []);
+  const sendBatchToMap = useCallback(
+    (commands: Record<string, unknown>[]) => {
+      if (commands.length > 0) {
+        sendToMap({ type: "BATCH", messages: commands });
+      }
+    },
+    [sendToMap]
+  );
 
   const { defaultSatelliteMap, compassEnabled, colors } = useTheme();
 
@@ -85,6 +92,8 @@ export default function MapScreen() {
 
   // Lớp bản đồ đang hiển thị ("satellite" | "osm")
   const [mapLayer, setMapLayer] = useState<"osm" | "satellite">("satellite");
+  const [mapHtml, setMapHtml] = useState<string | null>(null);
+  const [mapLoadError, setMapLoadError] = useState(false);
 
   // Hook quản lý cảm biến GPS và La bàn (Tiết kiệm CPU & RAM trên điện thoại)
   const {
@@ -107,21 +116,22 @@ export default function MapScreen() {
     stopAllTracking,
   } = useMapGps({
     onLocationUpdated: useCallback((coords: UserCoords, accuracy: number, centerOnUser: boolean) => {
-      sendToMap({
+      const commands: Record<string, unknown>[] = [{
         type: "UPDATE_USER_LOCATION",
         lat: coords.latitude,
         lng: coords.longitude,
         accuracy: accuracy || 10,
         centerOnUser: !!centerOnUser,
-      });
+      }];
       if (centerOnUser) {
-        sendToMap({
+        commands.push({
           type: "FOCUS_LOCATION",
           lat: coords.latitude,
           lng: coords.longitude,
         });
       }
-    }, [sendToMap]),
+      sendBatchToMap(commands);
+    }, [sendBatchToMap]),
     onBearingUpdated: useCallback((b: number, animated: boolean) => {
       sendToMap({
         type: "SET_BEARING",
@@ -225,12 +235,12 @@ export default function MapScreen() {
   const handleMapReady = useCallback(() => {
     isMapReadyRef.current = true;
     resetBearing();
-    sendToMap({
+    const commands: Record<string, unknown>[] = [{
       type: "SET_COMPASS_MODE",
       active: compassMode,
-    });
+    }];
     if (userLocation) {
-      sendToMap({
+      commands.push({
         type: "UPDATE_USER_LOCATION",
         lat: userLocation.latitude,
         lng: userLocation.longitude,
@@ -239,13 +249,13 @@ export default function MapScreen() {
       });
     }
     if (selectedLoc) {
-      sendToMap({
+      commands.push({
         type: "FOCUS_LOCATION",
         id: selectedLoc.id,
         lat: selectedLoc.lat,
         lng: selectedLoc.lng,
       });
-      sendToMap({
+      commands.push({
         type: "REQUEST_LOCATION_DISTANCE",
         id: selectedLoc.id,
         lat: selectedLoc.lat,
@@ -255,23 +265,24 @@ export default function MapScreen() {
     // Lớp bản đồ theo cấu hình cài đặt người dùng
     const initialLayer = defaultSatelliteMap ? "satellite" : "osm";
     setMapLayer(initialLayer);
-    sendToMap({
+    commands.push({
       type: "SWITCH_LAYER",
       layer: initialLayer,
     });
     if (locations && locations.length > 0) {
-      sendToMap({
+      commands.push({
         type: "UPDATE_LOCATIONS",
         locations: locations,
       });
     }
     if (campusPaths && campusPaths.length > 0) {
-      sendToMap({
+      commands.push({
         type: "SET_CAMPUS_PATHS",
         paths: campusPaths,
       });
     }
-  }, [userLocation, selectedLoc, locations, campusPaths, resetBearing, defaultSatelliteMap, compassMode, sendToMap]);
+    sendBatchToMap(commands);
+  }, [userLocation, selectedLoc, locations, campusPaths, resetBearing, defaultSatelliteMap, compassMode, sendBatchToMap]);
 
   // Ref lưu mốc yêu cầu tính khoảng cách gần nhất để triệt tiêu bridge message spam
   const lastDistanceRequestRef = useRef<{ locId?: number; lat?: number; lng?: number }>({});
@@ -610,18 +621,33 @@ export default function MapScreen() {
     return computedWalkingMinutes;
   }, [selectedLocRouteDistance, computedWalkingMinutes]);
 
-  // Khởi tạo mã HTML 1 lần duy nhất: WebView KHÔNG BAO GIỜ bị reload lại, triệt tiêu lag và nóng máy
-  const mapHtmlSource = useMemo(() => {
-    return {
-      html: generateLeafletMapHtml(
-        TAY_NGUYEN_CAMPUS_LOCATIONS,
-        TNU_OSM_WAY_241971731_BOUNDARY,
-        [TNU_CAMPUS_CENTER.lat, TNU_CAMPUS_CENTER.lng],
-        DEFAULT_CAMPUS_PATHS,
-        TNU_CAMPUS_GATES
-      ),
+  // Keep the first render lightweight while interactions finish and Leaflet loads asynchronously.
+  useEffect(() => {
+    let active = true;
+    let delayTimer: ReturnType<typeof setTimeout> | undefined;
+    const task = InteractionManager.runAfterInteractions(() => {
+      delayTimer = setTimeout(() => {
+        loadLeafletMapHtml()
+          .then((html) => {
+            if (active) setMapHtml(html);
+          })
+          .catch((error) => {
+            console.error("Không thể khởi tạo bản đồ Leaflet:", error);
+            if (active) setMapLoadError(true);
+          });
+      }, 120);
+    });
+
+    return () => {
+      active = false;
+      task.cancel();
+      if (delayTimer) clearTimeout(delayTimer);
     };
   }, []);
+
+  const mapHtmlSource = useMemo(() => {
+    return mapHtml ? { html: mapHtml } : null;
+  }, [mapHtml]);
 
   // Memoized handlers cho MapSearchBar và MapControlsOverlay (chống re-render thừa khi GPS cập nhật tọa độ)
   const handleSearchChange = useCallback((text: string) => {
@@ -682,44 +708,56 @@ export default function MapScreen() {
         }}
       >
           {/* Bản đồ Leaflet: dùng iframe gốc trên trình duyệt Web, WebView tối ưu trên Android/iOS */}
-          {Platform.OS === "web" ? (
-            React.createElement("iframe", {
-              ref: webIframeRef,
-              srcDoc: mapHtmlSource.html,
-              title: "Bản đồ khuôn viên Đại học Tây Nguyên",
-              allow: "geolocation",
-              onLoad: () => sendToMap({ type: "PING_READY" }),
-              style: {
-                width: "100%",
-                height: "100%",
-                border: "none",
-                display: "block",
-                backgroundColor: "#F8FAFC",
-              },
-            })
+          {mapHtmlSource ? (
+            Platform.OS === "web" ? (
+              React.createElement("iframe", {
+                ref: webIframeRef,
+                srcDoc: mapHtmlSource.html,
+                title: "Bản đồ khuôn viên Đại học Tây Nguyên",
+                allow: "geolocation",
+                onLoad: () => sendToMap({ type: "PING_READY" }),
+                style: {
+                  width: "100%",
+                  height: "100%",
+                  border: "none",
+                  display: "block",
+                  backgroundColor: "#F8FAFC",
+                },
+              })
+            ) : (
+              <WebView
+                ref={webViewRef}
+                originWhitelist={["*"]}
+                source={mapHtmlSource}
+                onMessage={handleWebViewMessage}
+                style={{ flex: 1, backgroundColor: "#F8FAFC" }}
+                javaScriptEnabled={true}
+                domStorageEnabled={true}
+                geolocationEnabled={true}
+                cacheEnabled={true}
+                cacheMode="LOAD_CACHE_ELSE_NETWORK"
+                androidLayerType="none"
+                mixedContentMode="always"
+                allowsInlineMediaPlayback={true}
+                startInLoadingState={true}
+                scrollEnabled={false}
+                showsHorizontalScrollIndicator={false}
+                showsVerticalScrollIndicator={false}
+                overScrollMode="never"
+                bounces={false}
+                renderLoading={() => <MapSkeleton />}
+              />
+            )
           ) : (
-            <WebView
-              ref={webViewRef}
-              originWhitelist={["*"]}
-              source={mapHtmlSource}
-              onMessage={handleWebViewMessage}
-              style={{ flex: 1, backgroundColor: "#F8FAFC" }}
-              javaScriptEnabled={true}
-              domStorageEnabled={true}
-              geolocationEnabled={true}
-              cacheEnabled={true}
-              cacheMode="LOAD_CACHE_ELSE_NETWORK"
-              androidLayerType="none"
-              mixedContentMode="always"
-              allowsInlineMediaPlayback={true}
-              startInLoadingState={true}
-              scrollEnabled={false}
-              showsHorizontalScrollIndicator={false}
-              showsVerticalScrollIndicator={false}
-              overScrollMode="never"
-              bounces={false}
-              renderLoading={() => <MapSkeleton />}
-            />
+            mapLoadError ? (
+              <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
+                <Text style={{ color: colors.text, textAlign: "center" }}>
+                  Không thể tải bản đồ. Vui lòng đóng tab và thử lại.
+                </Text>
+              </View>
+            ) : (
+              <MapSkeleton />
+            )
           )}
 
           {/* ── THANH CHUYỂN CỔNG NỔI PHÍA TRÊN (DƯỚI HEADER) KHI ĐANG CHỈ ĐƯỜNG ── */}

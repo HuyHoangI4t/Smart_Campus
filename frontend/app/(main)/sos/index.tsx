@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Linking, ActivityIndicator, Modal, BackHandler } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useRouter, useFocusEffect } from "expo-router";
+import { useRouter, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
 import { useTheme } from "../../../src/context/ThemeContext";
 import { mainStyles as s } from "../../../src/constants/globalStyles";
@@ -27,8 +27,16 @@ const DEFAULT_INCIDENT_TYPES = [
   "Khác",
 ];
 
+function persistLastKnownGps(latitude: number, longitude: number) {
+  AsyncStorage.setItem(
+    "@last_known_gps",
+    JSON.stringify({ latitude, longitude, capturedAt: Date.now() })
+  ).catch((error) => console.warn("Không thể lưu vị trí GPS gần nhất:", error));
+}
+
 export default function SosScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ source?: string }>();
   const { colors, isDark } = useTheme();
   const [hotlines, setHotlines] = useState(DEFAULT_HOTLINES);
   const [incidentTypes, setIncidentTypes] = useState(DEFAULT_INCIDENT_TYPES);
@@ -39,6 +47,7 @@ export default function SosScreen() {
   const [gpsCoords, setGpsCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const locationSubRef = useRef<Location.LocationSubscription | null>(null);
+  const widgetPromptHandledRef = useRef(false);
 
   // Popup Modal Đã gửi SOS
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -106,7 +115,7 @@ export default function SosScreen() {
                 latitude: lastLoc.coords.latitude,
                 longitude: lastLoc.coords.longitude,
               });
-              AsyncStorage.setItem("@last_known_gps", JSON.stringify({ latitude: lastLoc.coords.latitude, longitude: lastLoc.coords.longitude })).catch(() => {});
+              persistLastKnownGps(lastLoc.coords.latitude, lastLoc.coords.longitude);
             }
           } catch {}
 
@@ -125,7 +134,7 @@ export default function SosScreen() {
                 latitude: loc.coords.latitude,
                 longitude: loc.coords.longitude,
               });
-              AsyncStorage.setItem("@last_known_gps", JSON.stringify({ latitude: loc.coords.latitude, longitude: loc.coords.longitude })).catch(() => {});
+              persistLastKnownGps(loc.coords.latitude, loc.coords.longitude);
             }
           );
 
@@ -174,8 +183,9 @@ export default function SosScreen() {
     });
   };
 
-  const handleSendSos = async () => {
-    if (!locationText.trim()) {
+  const handleSendSos = useCallback(async (quickConfirm = false) => {
+    const resolvedLocation = locationText.trim() || (quickConfirm ? "Vị trí GPS hiện tại" : "");
+    if (!resolvedLocation) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
       Alert.alert("Chú ý", "Vui lòng nhập vị trí hiện tại của bạn để đội an ninh tiếp cận nhanh nhất.");
       return;
@@ -196,13 +206,22 @@ export default function SosScreen() {
               longitude: loc.coords.longitude,
             };
             setGpsCoords(currentCoords);
+            persistLastKnownGps(currentCoords.latitude, currentCoords.longitude);
           }
         } catch {}
       }
 
+      if (quickConfirm && !currentCoords) {
+        Alert.alert(
+          "Chưa xác định được GPS",
+          "Không thể gửi tín hiệu SOS từ widget khi chưa có tọa độ. Hãy thử lại hoặc gọi trực tiếp hotline."
+        );
+        return;
+      }
+
       const res = await apiSubmitSos({
         incidentType,
-        location: locationText.trim(),
+        location: resolvedLocation,
         description: notes.trim() || incidentType,
         latitude: currentCoords?.latitude,
         longitude: currentCoords?.longitude,
@@ -217,7 +236,7 @@ export default function SosScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setSentInfo({
           type: incidentType,
-          location: locationText.trim(),
+          location: resolvedLocation,
           time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
         });
         setShowSuccessModal(true);
@@ -231,7 +250,52 @@ export default function SosScreen() {
     } finally {
       setSubmitting(false);
     }
-  };
+  }, [gpsCoords, incidentType, locationText, notes]);
+
+  useEffect(() => {
+    if (params.source !== "widget" || widgetPromptHandledRef.current) return;
+    widgetPromptHandledRef.current = true;
+
+    const confirmWidgetSos = async () => {
+      try {
+        const userStr = await AsyncStorage.getItem("@auth_user");
+        const user: unknown = userStr ? JSON.parse(userStr) : null;
+        const mssv =
+          typeof user === "object" && user !== null && "mssv" in user
+            ? String(user.mssv || "")
+            : typeof user === "object" && user !== null && "masv" in user
+            ? String(user.masv || "")
+            : "";
+        if (!mssv || mssv === "guest" || mssv.includes("@")) {
+          Alert.alert(
+            "Cần đăng nhập",
+            "Vui lòng đăng nhập vào ứng dụng trước khi gửi tín hiệu SOS từ widget."
+          );
+          return;
+        }
+
+        Alert.alert(
+          "Xác nhận gửi tín hiệu SOS",
+          "Widget sẽ gửi vị trí GPS hiện tại tới đội hỗ trợ. Chỉ xác nhận nếu bạn đang cần trợ giúp.",
+          [
+            { text: "Hủy", style: "cancel" },
+            {
+              text: "Gửi SOS",
+              style: "destructive",
+              onPress: () => {
+                void handleSendSos(true);
+              },
+            },
+          ]
+        );
+      } catch (error) {
+        console.warn("Không thể xác minh đăng nhập cho yêu cầu SOS từ widget:", error);
+        Alert.alert("Không thể xác minh tài khoản", "Hãy mở màn hình SOS trong ứng dụng để tiếp tục.");
+      }
+    };
+
+    void confirmWidgetSos();
+  }, [handleSendSos, params.source]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -371,7 +435,7 @@ export default function SosScreen() {
 
         {/* Nút gửi SOS */}
         <TouchableOpacity
-          onPress={handleSendSos}
+          onPress={() => handleSendSos()}
           disabled={submitting}
           activeOpacity={0.8}
           style={{

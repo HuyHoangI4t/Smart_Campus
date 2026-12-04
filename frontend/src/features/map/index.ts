@@ -1,7 +1,6 @@
 export * from "./types";
 export * from "./constants";
 export * from "./utils";
-export * from "./leafletHtml";
 export * from "./components/MapSearchBar";
 export * from "./components/MapControlsOverlay";
 export * from "./components/MapLocationDetailCard";
@@ -12,4 +11,3 @@ export * from "./services/mapCache";
 export * from "./services/pathCache";
 export * from "./hooks/useMapGps";
 export * from "./hooks/useMapData";
-export * from "./campusPaths";
