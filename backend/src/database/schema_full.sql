@@ -1,8 +1,7 @@
 -- ============================================================================
--- SMART CAMPUS ĐẠI HỌC TÂY NGUYÊN (TTN) - TOÀN BỘ CẤU TRÚC DATABASE (12 BẢNG)
+-- SMART CAMPUS ĐẠI HỌC TÂY NGUYÊN (TTN) - TOÀN BỘ CẤU TRÚC DATABASE (13 BẢNG)
 -- ============================================================================
--- File chứa DDL tạo 12 bảng thực tế, toàn bộ cột và CHỈ GIỮ LẠI CÁC INDEX THIẾT YẾU.
--- Không lạm dụng chỉ mục để tiết kiệm bộ nhớ, tăng tốc độ ghi dữ liệu (INSERT/UPDATE).
+-- Gồm 12 bảng nghiệp vụ và campus_knowledge (RAG/vector store).
 -- Bảng mã: utf8mb4 / utf8mb4_unicode_ci | Storage Engine: InnoDB
 -- ============================================================================
 
@@ -24,12 +23,13 @@ CREATE TABLE IF NOT EXISTS `users` (
   `password` VARCHAR(255) NOT NULL,
   `ho_ten` VARCHAR(255) DEFAULT NULL,
   `so_dien_thoai` VARCHAR(50) DEFAULT NULL,
-  `lop` VARCHAR(100) DEFAULT 'Kỹ thuật phần mềm K23',
+  `lop` VARCHAR(100) DEFAULT 'K23',
   `khoa` VARCHAR(100) DEFAULT 'Công nghệ Thông tin',
   `role` VARCHAR(50) DEFAULT 'sinh_vien',
   `avatar` LONGTEXT DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-  INDEX `idx_users_email` (`email`)
+  UNIQUE KEY `uq_users_email` (`email`),
+  INDEX `idx_users_role` (`role`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS `map_locations` (
   `type` VARCHAR(50) DEFAULT 'academic',
   `color` VARCHAR(50) DEFAULT '#6366F1',
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX `idx_map_category` (`category`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -71,7 +72,7 @@ CREATE TABLE IF NOT EXISTS `campus_paths` (
 CREATE TABLE IF NOT EXISTS `student_schedules` (
   `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `mssv` VARCHAR(50) NOT NULL,
-  `ma_hp` VARCHAR(50) NOT NULL,
+  `ma_hp` VARCHAR(50) NOT NULL DEFAULT '',
   `ten_hp` VARCHAR(255) NOT NULL,
   `thu` VARCHAR(20) NOT NULL,
   `tiet` VARCHAR(50) NOT NULL,
@@ -85,7 +86,6 @@ CREATE TABLE IF NOT EXISTS `student_schedules` (
   `ngay_hoc` VARCHAR(20) DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT `fk_sched_users` FOREIGN KEY (`mssv`) REFERENCES `users` (`mssv`) ON UPDATE CASCADE ON DELETE CASCADE,
-  INDEX `idx_sched_mssv` (`mssv`),
   INDEX `idx_sched_mssv_custom` (`mssv`, `is_custom`),
   INDEX `idx_sched_hocky` (`hoc_ky`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -102,14 +102,14 @@ CREATE TABLE IF NOT EXISTS `student_grades` (
   `ky` VARCHAR(20) DEFAULT NULL,
   `diem_dbp` DECIMAL(4, 2) DEFAULT NULL,
   `diem_qt` DECIMAL(4, 2) DEFAULT NULL,
-  `diem_thi1` DECIMAL(4, 2) DEFAULT 8.00,
-  `diem_thi2` DECIMAL(4, 2) DEFAULT 8.00,
+  `diem_thi1` DECIMAL(4, 2) DEFAULT NULL,
+  `diem_thi2` DECIMAL(4, 2) DEFAULT NULL,
   `diem_thi` DECIMAL(4, 2) DEFAULT NULL,
   `diem_1` DECIMAL(4, 2) DEFAULT NULL,
   `diem_2` DECIMAL(4, 2) DEFAULT NULL,
   `diem_hp` DECIMAL(4, 2) DEFAULT NULL,
-  `diem_chu` VARCHAR(10) DEFAULT 'B',
-  `so_tin_chi` DECIMAL(3, 1) DEFAULT 3.0,
+  `diem_chu` VARCHAR(10) DEFAULT NULL,
+  `so_tin_chi` DECIMAL(3, 1) DEFAULT NULL,
   `hoc_phi` VARCHAR(100) DEFAULT NULL,
   `hoc_ky` VARCHAR(50) DEFAULT 'HK1 (2025-2026)',
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
@@ -153,7 +153,7 @@ CREATE TABLE IF NOT EXISTS `feedback` (
   `content` TEXT NOT NULL,
   `category` VARCHAR(50) DEFAULT 'facility',
   `rating` INT DEFAULT 5,
-  `status` VARCHAR(50) DEFAULT 'Đã giải quyết',
+  `status` VARCHAR(50) NOT NULL DEFAULT 'Chờ tiếp nhận',
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT `fk_feedback_users` FOREIGN KEY (`mssv`) REFERENCES `users` (`mssv`) ON UPDATE CASCADE ON DELETE CASCADE,
   INDEX `idx_feedback_mssv` (`mssv`),
@@ -171,7 +171,7 @@ CREATE TABLE IF NOT EXISTS `sos_alerts` (
   `longitude` DECIMAL(11, 8) DEFAULT NULL,
   `message` TEXT DEFAULT NULL,
   `incident_type` VARCHAR(100) DEFAULT 'Khẩn cấp',
-  `status` VARCHAR(50) DEFAULT 'Đã tiếp nhận',
+  `status` VARCHAR(50) NOT NULL DEFAULT 'Chờ xử lý',
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_sos_mssv` (`mssv`),
   INDEX `idx_sos_status` (`status`),
@@ -237,3 +237,18 @@ CREATE TABLE IF NOT EXISTS `activity_logs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- 13. BẢNG campus_knowledge: Kho tri thức và embeddings cho RAG
+CREATE TABLE IF NOT EXISTS `campus_knowledge` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `category` VARCHAR(100) NOT NULL,
+  `title` VARCHAR(500) NOT NULL,
+  `content` LONGTEXT NOT NULL,
+  `keywords` VARCHAR(500) DEFAULT NULL,
+  `source_table` VARCHAR(100) DEFAULT 'system',
+  `source_id` INT DEFAULT NULL,
+  `embedding` LONGTEXT DEFAULT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX `idx_ck_cat` (`category`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

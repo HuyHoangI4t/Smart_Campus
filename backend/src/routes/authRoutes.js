@@ -1,6 +1,28 @@
 const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/authController');
+const { createRateLimiter } = require('../middlewares/rateLimitMiddleware');
+
+const loginLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyPrefix: 'auth-login',
+  message: 'Thử đăng nhập quá nhiều lần. Vui lòng thử lại sau 15 phút.'
+});
+
+const registerForgotLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  keyPrefix: 'auth-reg-forgot',
+  message: 'Gửi yêu cầu quá nhanh. Vui lòng thử lại sau 15 phút.'
+});
+
+const otpResetLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  keyPrefix: 'auth-otp-reset',
+  message: 'Xác thực OTP / đặt lại mật khẩu quá nhiều lần. Vui lòng thử lại sau 15 phút.'
+});
 
 /**
  * @swagger
@@ -38,7 +60,7 @@ const authController = require('../controllers/authController');
  *       200:
  *         description: Gửi OTP đăng ký thành công
  */
-router.post('/register', authController.register);
+router.post('/register', registerForgotLimiter, authController.register);
 
 /**
  * @swagger
@@ -68,8 +90,8 @@ router.post('/register', authController.register);
  *       201:
  *         description: Đăng ký thành công và đã lưu vào cơ sở dữ liệu
  */
-router.post('/register-verify', authController.verifyRegisterOtp);
-router.post('/verify-register-otp', authController.verifyRegisterOtp);
+router.post('/register-verify', otpResetLimiter, authController.verifyRegisterOtp);
+router.post('/verify-register-otp', otpResetLimiter, authController.verifyRegisterOtp);
 
 /**
  * @swagger
@@ -99,7 +121,7 @@ router.post('/verify-register-otp', authController.verifyRegisterOtp);
  *       200:
  *         description: Đăng nhập thành công
  */
-router.post('/login', authController.login);
+router.post('/login', loginLimiter, authController.login);
 
 /**
  * @swagger
@@ -207,7 +229,7 @@ router.put('/change-password', authController.changePassword);
  *       200:
  *         description: Mã OTP đã được gửi đến email
  */
-router.post('/forgot-password', authController.forgotPassword);
+router.post('/forgot-password', registerForgotLimiter, authController.forgotPassword);
 
 /**
  * @swagger
@@ -235,7 +257,7 @@ router.post('/forgot-password', authController.forgotPassword);
  *       200:
  *         description: Xác thực OTP thành công
  */
-router.post('/verify-otp', authController.verifyOtp);
+router.post('/verify-otp', otpResetLimiter, authController.verifyOtp);
 
 /**
  * @swagger
@@ -269,6 +291,6 @@ router.post('/verify-otp', authController.verifyOtp);
  *       200:
  *         description: Đặt lại mật khẩu thành công
  */
-router.post('/reset-password', authController.resetPassword);
+router.post('/reset-password', otpResetLimiter, authController.resetPassword);
 
 module.exports = router;

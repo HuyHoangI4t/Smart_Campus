@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const studentController = require('../controllers/studentController');
+const { verifyToken } = require('../middlewares/authMiddleware');
 
 /**
  * @swagger
@@ -91,7 +92,7 @@ router.post('/grades/:mssv', studentController.getGrades);
  *       201:
  *         description: Tạo lịch học thủ công thành công
  */
-router.post('/schedule/custom', studentController.createCustomSchedule);
+router.post('/schedule/custom', verifyToken, studentController.createCustomSchedule);
 
 /**
  * @swagger
@@ -131,8 +132,8 @@ router.post('/schedule/custom', studentController.createCustomSchedule);
  *       200:
  *         description: Xóa lịch học thành công
  */
-router.put('/schedule/custom/:id', studentController.updateCustomSchedule);
-router.delete('/schedule/custom/:id', studentController.deleteCustomSchedule);
+router.put('/schedule/custom/:id', verifyToken, studentController.updateCustomSchedule);
+router.delete('/schedule/custom/:id', verifyToken, studentController.deleteCustomSchedule);
 
 /**
  * @swagger
@@ -269,6 +270,6 @@ router.get('/profile/:mssv', studentController.getProfile);
  *       200:
  *         description: Cập nhật thành công
  */
-router.put('/profile', studentController.updateProfile);
+router.put('/profile', verifyToken, studentController.updateProfile);
 
 module.exports = router;

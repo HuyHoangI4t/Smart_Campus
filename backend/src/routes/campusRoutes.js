@@ -3,6 +3,14 @@ const router = express.Router();
 const campusController = require('../controllers/campusController');
 const generalController = require('../controllers/generalController');
 const { verifyToken, requireRole } = require('../middlewares/authMiddleware');
+const { createRateLimiter } = require('../middlewares/rateLimitMiddleware');
+
+const feedbackSosLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  keyPrefix: 'campus-feedback-sos',
+  message: 'Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau ít phút.'
+});
 
 /**
  * @swagger
@@ -21,7 +29,7 @@ const { verifyToken, requireRole } = require('../middlewares/authMiddleware');
  *         description: Gửi phản hồi thành công
  */
 router.get('/feedback', campusController.getMyFeedback);
-router.post('/feedback', campusController.submitFeedback);
+router.post('/feedback', feedbackSosLimiter, campusController.submitFeedback);
 
 /**
  * @swagger
@@ -39,7 +47,7 @@ router.post('/feedback', campusController.submitFeedback);
  *       200:
  *         description: Gửi cảnh báo SOS thành công
  */
-router.post('/sos', campusController.submitSos);
+router.post('/sos', feedbackSosLimiter, campusController.submitSos);
 
 /**
  * @swagger

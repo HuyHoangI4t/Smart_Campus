@@ -14,6 +14,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const newsRoutes = require('./routes/newsRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 const cronService = require('./services/cronService');
+const { verifyToken, requireRole } = require('./middlewares/authMiddleware');
 const path = require('path');
 const os = require('os');
 const http = require('http');
@@ -30,6 +31,7 @@ process.on('uncaughtException', (err) => {
 });
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = process.env.PORT || 5000;
 
 // Khởi tạo HTTP Server & Socket.IO Realtime Engine
@@ -62,10 +64,15 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-DNS-Prefetch-Control', 'off');
+  res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(), microphone=()');
   next();
 });
 
-app.use(cors());
+app.use(cors({
+  origin: allowedCorsOrigins,
+  credentials: allowedCorsOrigins !== '*'
+}));
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
@@ -170,7 +177,11 @@ app.get('/api/health', async (req, res) => {
       cron: cronService.getSyncStatus()
     });
   } catch (error) {
-    res.status(500).json({ status: 'error', message: 'Lỗi kết nối database', error: error.message });
+    res.status(500).json({
+      status: 'error',
+      message: 'Lỗi kết nối database',
+      ...(process.env.NODE_ENV === 'production' ? {} : { error: error.message })
+    });
   }
 });
 
@@ -198,7 +209,7 @@ app.get('/api/cron/status', (req, res) => {
  *       200:
  *         description: Đồng bộ thành công
  */
-app.post('/api/cron/sync', async (req, res) => {
+app.post('/api/cron/sync', verifyToken, requireRole('admin'), async (req, res) => {
   try {
     const result = await cronService.runFullSync('MANUAL_API_TRIGGER');
     res.json({ success: true, message: 'Đồng bộ dữ liệu thành công', data: result });
@@ -236,11 +247,12 @@ const getLocalIPv4 = () => {
 
 async function startServer() {
   try {
-    // Tự động khởi tạo database, tạo 14 bảng và import toàn bộ dữ liệu mẫu
-    console.log('🔄 Đang kiểm tra cấu trúc cơ sở dữ liệu và dữ liệu mẫu...');
+    // Tạo schema và nạp dữ liệu nền tảng trước khi nhận request.
+    console.log('🔄 Đang kiểm tra cấu trúc cơ sở dữ liệu...');
     await initializeTables();
   } catch (err) {
-    console.error('⚠️ [Startup] Khởi tạo database thất bại:', err.message);
+    console.error('❌ [Startup] Khởi tạo database thất bại, backend sẽ dừng:', err.message);
+    process.exit(1);
   }
 
   server.listen(PORT, '0.0.0.0', () => {

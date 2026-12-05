@@ -26,7 +26,6 @@ import { useTheme } from "../../../src/context/ThemeContext";
 import { getHeaderTopPadding } from "../../../src/utils/safeArea";
 import {
   getNewsImageUrl,
-  CAMPUS_FALLBACK_IMAGES,
   apiGetArticleDetail,
   getAttachmentDownloadUrl,
   ArticleContentBlock,

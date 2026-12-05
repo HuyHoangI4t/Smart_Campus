@@ -160,6 +160,7 @@ exports.invalidateMapCache = invalidateMapCache;
 // Get Map Locations (với đầy đủ danh mục và phân tầng)
 exports.getMapLocations = async (req, res) => {
   const CATEGORIES = ["Tất cả", "Giảng đường", "Học tập", "Phòng máy", "Dịch vụ", "Y tế", "Tiện ích", "WC", "Hành chính", "Ký túc xá"];
+  res.setHeader('Cache-Control', 'public, max-age=300');
 
   // 1. Kiểm tra RAM Cache (0.1ms)
   if (cachedMapLocations && Date.now() - mapLocationsCacheTime < MAP_LOCATIONS_TTL) {
@@ -207,6 +208,7 @@ exports.getMapLocations = async (req, res) => {
 
 // Cấu hình danh mục Feedback
 exports.getFeedbackConfig = (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300');
   res.json({
     success: true,
     categories: [
@@ -242,6 +244,7 @@ exports.getMyFeedback = async (req, res) => {
 
 // Cấu hình hotline và danh mục sự cố SOS
 exports.getSosConfig = (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300');
   res.json({
     success: true,
     hotlines: [
@@ -388,6 +391,7 @@ exports.getDashboard = async (req, res) => {
 
 // Lấy danh sách mạng lưới đường đi nội bộ khuôn viên trường
 exports.getCampusPaths = async (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300');
   if (cachedCampusPaths && Date.now() - campusPathsCacheTime < CAMPUS_PATHS_TTL) {
     return res.json({
       success: true,

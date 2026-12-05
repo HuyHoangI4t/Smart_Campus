@@ -25,14 +25,6 @@ export default function MainLayout() {
     initSocket();
     const unsub = onNewSos(async (alertData) => {
       try {
-        const userStr = await AsyncStorage.getItem('@auth_user');
-        let myMssv = '';
-        if (userStr) {
-          try {
-            const u = JSON.parse(userStr);
-            myMssv = u.mssv || u.masv || '';
-          } catch {}
-        }
         // Không cảnh báo chính bản thân thiết bị gửi tín hiệu
         if (isSelfSentSos(alertData)) {
           return;

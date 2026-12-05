@@ -1,143 +1,210 @@
-# 🚀 Smart Campus Backend API Server (LTDDDNT)
+# Smart Campus Backend
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Node.js-18+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js" />
-  <img src="https://img.shields.io/badge/Express.js-4.21-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express" />
-  <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL" />
-  <img src="https://img.shields.io/badge/Socket.io-4.8-010101?style=for-the-badge&logo=socketdotio&logoColor=white" alt="Socket.IO" />
-  <img src="https://img.shields.io/badge/Gemini_AI-Vector_RAG-8E75C2?style=for-the-badge&logo=google&logoColor=white" alt="Gemini AI" />
-  <img src="https://img.shields.io/badge/Swagger-OpenAPI_3.0-85EA2D?style=for-the-badge&logo=swagger&logoColor=black" alt="Swagger" />
-</p>
+Backend là lớp API và realtime dùng chung cho ứng dụng di động và cổng quản trị. Hệ thống được xây dựng bằng Node.js, Express, MySQL và Socket.IO; các dịch vụ đồng bộ, tin tức và chatbot nằm trong `src/services/`.
 
-Máy chủ Backend API cho hệ thống **Smart Campus Đại học Tây Nguyên (TNU)**, xây dựng trên **Node.js + Express.js + MySQL 8.0**, tích hợp **Socket.IO Realtime**, **Cron Sync**, **TTN Web Scraper**, và **TTN Smart Bot RAG AI**.
+## 1. Vai trò trong hệ thống
 
----
+- Nhận yêu cầu REST từ mobile và admin.
+- Xác thực tài khoản, kiểm tra quyền quản trị và cung cấp dữ liệu theo tài khoản.
+- Lưu dữ liệu ứng dụng trong MySQL.
+- Đồng bộ điểm, thời khóa biểu và nội dung trường theo cơ chế của từng dịch vụ.
+- Phát sự kiện realtime cho SOS, phản ánh, thông báo và thống kê liên quan.
+- Cung cấp tài liệu API bằng Swagger UI.
 
-## 📌 1. Kiến trúc & Tính năng cốt lõi
-
-### 🗄️ 1. Tự động Khởi tạo Database & Seeders (`src/database/`)
-- Tự động tạo database (nếu chưa có) và khởi tạo toàn bộ **13 bảng MySQL**:
-  - **12 bảng trong `tables.js`:** `users`, `map_locations`, `campus_paths`, `student_schedules`, `student_grades`, `news_cache`, `feedback`, `sos_alerts`, `notifications`, `password_resets`, `registration_otps`, `activity_logs`.
-  - **1 bảng tri thức RAG trong `vectorDbService.js`:** `campus_knowledge` (lưu nội dung và vector embeddings từ `gemini-embedding-001`).
-- Tự động nạp sẵn (`seeders.js` & `seedData.js`): Tài khoản Admin mặc định, **40 địa điểm khuôn viên chuẩn hóa**, và **25 tuyến đường đi bộ nội khu**.
-
-### 🛡️ 2. Đồng bộ Cổng trường, Rate Limiting & Data Safety
-- **Cache TTL thông minh (`studentSyncService.js`, `studentController.js`):** Bảng điểm (`12 giờ`), Thời khóa biểu (`24 giờ`), giúp phản hồi tức thì từ MySQL và giảm tải cho cổng `www.ttn.edu.vn`.
-- **Hàng đợi Rate Limiter (FIFO) & In-Flight Deduplication:** Khống chế tối đa **3 request** đồng thời tới trường, giãn cách **200ms**, và gộp các yêu cầu trùng MSSV đang chạy.
-- **Cron Batch Sync (`cronService.js`):** Đồng bộ tự động 3 khung giờ **`06:00, 12:00, 18:00` (Asia/Ho_Chi_Minh)** + khởi tạo cache lúc khởi động (`INITIAL_STARTUP_CACHE`).
-- **Tin tức & Thông báo TTN (`newsService.js`):**
-  - Chính sách **Zero Mock Data** (`FALLBACK_ANNOUNCEMENTS = []`, `FALLBACK_NEWS = []`).
-  - Thử RSS ở chế độ an toàn (không bắn cảnh báo 404 khi cổng trường khóa `?format=feed`), sau đó **tự động chuyển sang cào HTML danh mục chính thức** (`svthongbao?limit=20`, `mthongbao/thongbaosv?limit=20`, `mthongbao/tintuc?limit=20`), chuẩn hóa ngày tiếng Việt/slug URL TTN và làm giàu chi tiết (tóm tắt, ảnh gốc, tệp đính kèm PDF/DOCX).
-- **Data Pruning & Keep-Alive:** Xóa lịch chính khóa cũ hơn `45 ngày` (giữ nguyên 100% lịch tự tạo `is_custom = 1`) và ping `SELECT 1` mỗi 10 phút giữ kết nối MySQL ổn định.
-
-### 🤖 3. TTN Smart Bot RAG Engine (`ragService.js` + `vectorDbService.js`)
-- Kết hợp **Vector Similarity Search** (MySQL `campus_knowledge`), **Google Gemini REST API** (`gemini-2.5-flash` / `gemini-3.5-flash-lite`) và **Rule Engine dự phòng tốc độ cao**.
-- Tự động tổng hợp toàn bộ ngữ cảnh thực tế từ MySQL theo từng câu hỏi:
-  - Dữ liệu cá nhân sinh viên (`users`, `student_schedules`, `student_grades`, `feedback`, `sos_alerts`, học phí thực tế, điểm từng môn, dự báo mục tiêu A full).
-  - Tin tức & thông báo mới nhất từ `news_cache` → đính kèm object `article` chuẩn để app hiển thị **thẻ Xem tin + Mở link gốc + File đính kèm PDF**.
-  - Thông báo nội bộ (`notifications`), địa điểm bản đồ (`map_locations`) và khung giờ tiết học ĐH Tây Nguyên.
-
-### ⚡ 4. Realtime Socket.IO, Bảo mật & Activity Batching (`server.js`)
-- Phát sự kiện Socket.IO khi có **Phản hồi mới** (`new_feedback`), **Cảnh báo SOS** (`new_sos`), cập nhật trạng thái xử lý và **Chỉnh sửa bản đồ/đường đi**.
-- Ghi nhận lượt tương tác (`activity_logs`) theo cơ chế Micro-Batch Queue để không gây nghẽn MySQL.
-- Tích hợp Swagger UI trực tiếp tại `GET /api-docs` (truy cập `/` tự chuyển hướng HTTP 302 sang `/api-docs`).
-
----
-
-## 🛠️ 2. Cài đặt & Khởi chạy
-
-### Bước 1: Cài đặt dependencies
-```bash
-cd backend
-npm install
-```
-
-### Bước 2: Cấu hình `.env`
-Sao chép [`.env.example`](.env.example) thành `.env` và điền thông số:
-
-```dotenv
-PORT=5000
-NODE_ENV=development
-
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=
-DB_NAME=smartcampus
-DB_SSL=false
-
-JWT_SECRET=your_super_secret_jwt_key_here_change_in_production
-ADMIN_DEFAULT_PASSWORD=admin123
-CORS_ORIGIN=*
-
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=your_email@gmail.com
-SMTP_PASS=your_app_password
-
-GEMINI_API_KEY=your_gemini_api_key
-```
-
-### Bước 3: Khởi động Server
-```bash
-# Phát triển (tự reload với nodemon):
-npm run dev
-
-# Sản xuất:
-npm start
-```
-
-### Đường dẫn kiểm tra nhanh
-- **API Health:** `GET http://localhost:5000/api/health`
-- **Swagger Docs:** `GET http://localhost:5000/api-docs`
-- **Cron Status / Trigger:** `GET http://localhost:5000/api/cron/status` • `POST http://localhost:5000/api/cron/sync`
-
----
-
-## 📋 3. Danh sách Nhóm API Endpoints
-
-| Nhóm | Endpoint tiêu biểu | Mô tả |
-|:---|:---|:---|
-| **Auth** (`/api/auth`) | `POST /register`, `/register-verify`, `/login`, `/logout`, `/forgot-password`, `/verify-otp`, `/reset-password`; `GET /me`, `/profile`; `PUT /change-password` | Xác thực JWT, đăng ký & khôi phục mật khẩu OTP Email |
-| **Student** (`/api/student`) | `GET/POST /grades`, `/grades/:mssv`, `/schedule`, `/schedule/:mssv`; `POST /schedule/custom`; `PUT/DELETE /schedule/custom/:id`; `GET/PUT /profile` | Bảng điểm, TKB, lịch cá nhân tự tạo, hồ sơ & Avatar |
-| **Campus** (`/api/campus`) | `GET /map`, `/locations`, `/paths`, `/dashboard`, `/feedback/config`, `/sos/config`; `POST /feedback`, `/sos`; `GET/POST/DELETE /notifications` | Địa điểm, tuyến đường, Dashboard, Phản ánh, SOS & Thông báo |
-| **General** (`/api/general`) | `GET /notifications`, `/notifications/:id`; `POST /notifications`, `DELETE /notifications/:id` | API thông báo chung (tạo/xóa yêu cầu JWT Admin) |
-| **News** (`/api/news`) | `GET /`, `/announcements`, `/tintuc`, `/article-detail`, `/image-proxy`, `/download-attachment` | Tin tức/Thông báo TTN, chi tiết bài viết, proxy ảnh & tải đính kèm |
-| **Chat** (`/api/chat`) | `POST /ask` (rate limit 20 req/phút), `GET /suggestions` | Trợ lý AI TTN Smart Bot RAG |
-| **Admin** (`/api/admin`) | `GET /stats`; CRUD `/users`, `/notifications`, `/locations`, `/paths`; `GET/PUT/DELETE /feedback`, `/sos`; `POST /locations/reset`, `/paths/reset` | API Quản trị viên (yêu cầu Bearer Token `role=admin`) |
-
----
-
-## 📁 4. Cấu trúc Thư mục `backend/`
+## 2. Kiến trúc xử lý yêu cầu
 
 ```text
-backend/
-├── .env.example
-├── package.json
-└── src/
-    ├── server.js                         # Entry point Express + HTTP + Socket.IO + Cron + Activity Queue
-    ├── config/
-    │   ├── db.js                         # MySQL2 connection pool
-    │   ├── initDb.js                     # Khởi tạo schema & seeders lúc boot
-    │   └── swagger.js                    # Cấu hình OpenAPI 3.0 Swagger UI
-    ├── middlewares/
-    │   └── authMiddleware.js             # verifyToken & requireRole('admin')
-    ├── models/
-    │   └── userModel.js
-    ├── database/
-    │   ├── index.js                      # Database orchestrator
-    │   ├── tables.js                     # DDL cho 12 bảng + safeAddColumn/Index/FK
-    │   ├── seedData.js                   # Admin mặc định, 40 địa điểm, 25 tuyến đường, danh mục
-    │   ├── seeders.js                    # Thực thi nạp & đồng bộ dữ liệu gốc
-    │   └── schema_full.sql               # File SQL tham chiếu
-    ├── controllers/                      # admin, auth, campus, general, news, student Controllers
-    ├── routes/                           # admin, auth, campus, chat, general, news, student Routes
-    └── services/
-        ├── cronService.js                # Lịch đồng bộ 06:00, 12:00, 18:00 ICT
-        ├── gradeService.js               # Quy đổi thang 4, tính GPA tích lũy (chuẩn X/P/F)
-        ├── newsService.js                # Đồng bộ RSS/HTML TTN + bóc tách toàn văn, ảnh, đính kèm
-        ├── ragService.js                 # TTN Smart Bot RAG + dữ liệu toàn app + thẻ Xem tin
-        ├── scheduleService.js            # Xử lý TKB, phát hiện lớp Online/Meet, chỉ đường phòng
-        ├── studentSyncService.js         # Hàng đợi cào TTN chống quá tải + Cache TTL 12h/24h
-        └── vectorDbService.js            # Quản lý campus_knowledge & tìm kiếm cosine similarity
+Client (Mobile / Admin)
+        │ REST / Socket.IO
+        ▼
+Express server
+  ├─ CORS, headers, body parser, activity logging
+  ├─ Routes
+  ├─ Middleware xác thực / phân quyền
+  └─ Controllers
+        │
+        ├─ Services nghiệp vụ ──► MySQL
+        ├─ News / Sync services ─► Cổng thông tin trường
+        └─ RAG services ─────────► MySQL vector store / Gemini
 ```
+
+Các API được mount dưới `/api/auth`, `/api/student`, `/api/campus`, `/api/general`, `/api/admin`, `/api/news` và `/api/chat`.
+
+## 3. Các nhóm API
+
+| Prefix | Chức năng và route tiêu biểu |
+|---|---|
+| `/api/auth` | `POST /register`, `/register-verify`, `/login`, `/logout`, `/forgot-password`, `/verify-otp`, `/reset-password`; `GET /me`, `/profile`; `PUT /change-password`. |
+| `/api/student` | `GET/POST /grades`, `GET/POST /schedule`; CRUD `/schedule/custom`; đọc/cập nhật `/profile`. |
+| `/api/campus` | Đọc `/map`, `/locations`, `/paths`, `/dashboard`; gửi `/feedback`, `/sos`; cấu hình `/feedback/config`, `/sos/config`; đọc thông báo. |
+| `/api/general` | Danh sách/chi tiết thông báo; thao tác ghi yêu cầu quyền admin. |
+| `/api/news` | Danh sách tin, thông báo, bài viết chi tiết, proxy ảnh và tải tài liệu đính kèm. |
+| `/api/chat` | `POST /ask` và `GET /suggestions`. Endpoint hỏi đáp có giới hạn tốc độ trong bộ nhớ của tiến trình. |
+| `/api/admin` | Dashboard; quản lý users, notifications, feedback, SOS, locations và paths. Toàn bộ router yêu cầu Bearer token và role `admin`. |
+| `/api/health`, `/api/cron` | Trạng thái API/MySQL/đồng bộ; kích hoạt đồng bộ thủ công. |
+
+Danh sách và schema chi tiết được mô tả tại `src/routes/` và `src/config/swagger.js`. Truy cập `/api-docs` khi server chạy.
+
+## 4. Dữ liệu và đồng bộ
+
+### 4.1. MySQL
+
+`src/database/schema/` định nghĩa 13 bảng, được ghép qua `src/database/schema/index.js` và tạo qua `src/database/tables.js`:
+
+| Bảng | Nội dung |
+|---|---|
+| `users` | Tài khoản, hồ sơ và vai trò. |
+| `map_locations`, `campus_paths` | Điểm bản đồ và đường đi nội bộ. |
+| `student_schedules`, `student_grades` | Lịch học và điểm học tập. |
+| `news_cache` | Tin tức/thông báo đã đồng bộ. |
+| `feedback`, `sos_alerts`, `notifications` | Tương tác, sự cố và nội dung gửi tới ứng dụng. |
+| `password_resets`, `registration_otps` | Quy trình xác minh OTP. |
+| `activity_logs` | Nhật ký một số yêu cầu API. |
+| `campus_knowledge` | Kho tri thức và embeddings cho chatbot. |
+
+`vectorDbService.js` nạp, đồng bộ và truy xuất nội dung/embedding; DDL của bảng thuộc module schema `system.js`. Khi backend khởi động, database được kiểm tra/tạo, schema và seeders được chạy nếu cấu hình MySQL cho phép.
+
+Email tài khoản có unique index để tránh nhiều tài khoản dùng chung địa chỉ đăng nhập. Nếu database cũ có email trùng, migration sẽ dừng và báo lỗi; cần xử lý bản ghi trùng trước khi khởi động lại, không tự xóa dữ liệu.
+
+### 4.2. Đồng bộ dữ liệu học tập
+
+`studentSyncService.js` lấy điểm và lịch học từ cổng trường, chuẩn hóa dữ liệu và lưu vào MySQL.
+
+- Cache điểm có TTL 12 giờ; lịch có TTL 24 giờ.
+- Hàng đợi giới hạn số yêu cầu đồng thời tới nguồn dữ liệu.
+- Các yêu cầu đồng thời cho cùng sinh viên/dữ liệu có thể chia sẻ cùng một Promise đang chạy để tránh đồng bộ trùng lặp.
+- Cơ chế đồng bộ cần được xem xét lại nếu nguồn ngoài đổi cấu trúc hoặc không phản hồi.
+
+### 4.3. Cron và tin tức
+
+`cronService.js` cấu hình đồng bộ tự động lúc 06:00, 12:00 và 18:00 theo `Asia/Ho_Chi_Minh`; ngoài ra có một lần chạy khởi tạo sau khi server bắt đầu và endpoint chạy thủ công.
+
+`newsService.js` lấy dữ liệu tin tức/thông báo từ nguồn trường, thử RSS và có luồng đọc HTML thay thế. Các API news hỗ trợ danh sách, bài viết chi tiết, proxy ảnh và tải tài liệu đính kèm.
+
+### 4.4. Chatbot và vector store
+
+`ragService.js` điều phối luồng trả lời. Các phần xử lý ngữ cảnh sinh viên, phản hồi/định dạng và tiện ích văn bản được tách thành các module riêng trong `src/services/`. `vectorDbService.js` chuẩn bị dữ liệu và tìm tài liệu gần với câu hỏi; `GEMINI_API_KEY` được dùng cho Gemini generation/embedding khi khả dụng.
+
+Không gửi khóa API hoặc dữ liệu sinh viên vào log hay tài liệu công khai. Phạm vi dữ liệu đưa vào prompt cần tiếp tục được rà soát cùng yêu cầu quyền riêng tư của dự án.
+
+## 5. Realtime
+
+Server khởi tạo Socket.IO trên cùng HTTP server. Các controller phát sự kiện khi dữ liệu thay đổi, bao gồm:
+
+- `new_sos`, `sos_status_changed`, `sos_deleted`
+- `new_feedback`, `feedback_status_changed`, `feedback_deleted`
+- `notification_created`, `notification_updated`, `notification_deleted`, `notifications_changed`
+- `stats_update`, `activity_update`
+
+Client phải đăng ký đúng tên sự kiện và vẫn xử lý được trường hợp mất kết nối hoặc dữ liệu realtime chưa đến.
+
+## 6. Bảo mật và cấu hình
+
+### Biến môi trường
+
+Tạo `backend/.env` từ `.env.example`, sau đó cấu hình:
+
+| Nhóm | Biến |
+|---|---|
+| Server | `PORT`, `NODE_ENV` |
+| Database | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL` |
+| Xác thực | `JWT_SECRET`, `ADMIN_DEFAULT_PASSWORD` |
+| Truy cập chéo | `CORS_ORIGIN` |
+| Email OTP | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` |
+| AI | `GEMINI_API_KEY` |
+
+Các giá trị trong `.env.example` là placeholder. Dùng secret riêng cho từng môi trường, không đưa `.env` vào Git và không triển khai với cấu hình mặc định chưa được rà soát.
+
+### Các cơ chế hiện có
+
+- Admin router áp dụng middleware xác thực Bearer token và kiểm tra role `admin`.
+- Mật khẩu seed được hash bằng `bcryptjs`.
+- Server thêm một số HTTP security headers, cấu hình CORS và giới hạn kích thước body JSON/form.
+- Ghi nhật ký một số request API theo batch để giảm số lần ghi lẻ vào database.
+
+Các cơ chế này không thay thế việc cấu hình HTTPS, CORS allowlist, secrets, kiểm soát truy cập và kiểm thử bảo mật trước triển khai.
+
+## 7. Cài đặt và chạy
+
+Yêu cầu Node.js 18+, MySQL đang chạy và các thông số kết nối hợp lệ.
+
+```powershell
+cd backend
+npm install
+Copy-Item .env.example .env
+# Cập nhật các biến trong .env
+npm run dev
+```
+
+Lệnh chạy:
+
+```powershell
+npm run dev    # nodemon
+npm start      # node src/server.js
+```
+
+Địa chỉ mặc định:
+
+- API: `http://localhost:5000`
+- Tài liệu: `http://localhost:5000/api-docs`
+- Health check: `http://localhost:5000/api/health`
+- Trạng thái đồng bộ: `GET /api/cron/status`
+- Chạy đồng bộ: `POST /api/cron/sync`
+
+Backend có thể tiếp tục chạy khi khởi tạo MySQL thất bại; cần kiểm tra log và `/api/health` để xác nhận trạng thái sẵn sàng.
+
+## 8. Cấu trúc mã nguồn
+
+```text
+src/
+├── server.js
+├── config/                 # MySQL, khởi tạo DB, Swagger
+├── database/
+│   ├── schema/             # DDL 13 bảng, chia theo domain
+│   ├── migrations/         # Migration lặp an toàn cho schema legacy
+│   ├── tables.js           # Tạo bảng và điều phối migration
+│   ├── schema_full.sql     # DDL tổng hợp 13 bảng
+│   ├── seedData.js         # Dữ liệu nền khuôn viên
+│   └── seeders.js          # Seed dữ liệu nền tảng
+├── middlewares/            # Xác thực và phân quyền
+├── models/                 # Truy cập dữ liệu mức model
+├── routes/                 # Định nghĩa API
+├── controllers/            # Xử lý HTTP và điều phối
+└── services/
+    ├── cronService.js
+    ├── gradeService.js
+    ├── newsService.js
+    ├── scheduleService.js
+    ├── studentService.js
+    ├── studentScheduleUtils.js
+    ├── studentSyncService.js
+    ├── ragService.js
+    ├── ragResponseService.js
+    ├── ragStudentContextService.js
+    ├── ragTextUtils.js
+    └── vectorDbService.js
+```
+
+## 9. Kiểm thử
+
+Chạy nhóm kiểm thử lịch học:
+
+```powershell
+npm run test:schedule
+```
+
+Kiểm thử helper migration database:
+
+```powershell
+cd ..
+node tests/database/test_schema_helpers.js
+```
+
+Chạy toàn bộ các nhóm từ repository root:
+
+```powershell
+cd ..
+node tests/run_all.js
+```
+
+Các kiểm thử hiện là script Node.js, không phải Jest/Vitest; một số luồng tích hợp cần database, cấu hình dịch vụ hoặc nguồn dữ liệu phù hợp để xác minh ngoài phạm vi unit script.

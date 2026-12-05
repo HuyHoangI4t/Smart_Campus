@@ -95,6 +95,7 @@ exports.getNews = async (req, res) => {
 
 const axios = require('axios');
 const https = require('https');
+const { validateTtnUrl } = require('../utils/urlSecurity');
 const httpsAgent = new https.Agent({ rejectUnauthorized: false });
 
 /**
@@ -133,19 +134,31 @@ exports.proxyImage = async (req, res) => {
     targetUrl = `https://www.ttn.edu.vn${targetUrl.startsWith('/') ? '' : '/'}${targetUrl}`;
   }
 
+  const urlCheck = validateTtnUrl(targetUrl);
+  if (!urlCheck.valid) {
+    return res.status(403).send(`URL không được phép: ${urlCheck.reason}`);
+  }
+  targetUrl = urlCheck.url;
+
   try {
     const response = await axios.get(targetUrl, {
       responseType: 'arraybuffer',
       httpsAgent,
       timeout: 12000,
+      maxRedirects: 3,
+      maxContentLength: 15 * 1024 * 1024,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Referer': 'https://www.ttn.edu.vn/'
       }
     });
 
-    const contentType = response.headers['content-type'] || 'image/jpeg';
+    const contentType = String(response.headers['content-type'] || 'image/jpeg');
+    if (!contentType.toLowerCase().startsWith('image/')) {
+      return res.status(415).send('Nội dung không phải hình ảnh hợp lệ');
+    }
     res.setHeader('Content-Type', contentType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     return res.send(Buffer.from(response.data));
   } catch (error) {
@@ -166,7 +179,12 @@ exports.getArticleDetail = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Thiếu url bài viết' });
     }
 
-    const detail = await newsService.fetchFullArticleDetail(url);
+    const urlCheck = validateTtnUrl(url);
+    if (!urlCheck.valid) {
+      return res.status(403).json({ success: false, message: `URL bài viết không hợp lệ: ${urlCheck.reason}` });
+    }
+
+    const detail = await newsService.fetchFullArticleDetail(urlCheck.url);
     if (!detail) {
       return res.status(404).json({ success: false, message: 'Không thể cào nội dung bài viết' });
     }
@@ -195,6 +213,12 @@ exports.downloadAttachment = async (req, res) => {
     targetUrl = `https://www.ttn.edu.vn${targetUrl.startsWith('/') ? '' : '/'}${targetUrl}`;
   }
 
+  const urlCheck = validateTtnUrl(targetUrl);
+  if (!urlCheck.valid) {
+    return res.status(403).send(`URL file đính kèm không được phép: ${urlCheck.reason}`);
+  }
+  targetUrl = urlCheck.url;
+
   try {
     const filename = targetUrl.split('/').pop().split('?')[0] || 'attachment.pdf';
     let decodedFilename = 'attachment.pdf';
@@ -208,6 +232,8 @@ exports.downloadAttachment = async (req, res) => {
       responseType: 'stream',
       httpsAgent,
       timeout: 25000,
+      maxRedirects: 3,
+      maxContentLength: 30 * 1024 * 1024,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         'Referer': 'https://www.ttn.edu.vn/'
@@ -215,6 +241,7 @@ exports.downloadAttachment = async (req, res) => {
     });
 
     const safeAsciiFilename = decodedFilename.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', `attachment; filename="${safeAsciiFilename}"; filename*=UTF-8''${encodeURIComponent(decodedFilename)}`);
     if (response.headers['content-length']) {
       res.setHeader('Content-Length', response.headers['content-length']);

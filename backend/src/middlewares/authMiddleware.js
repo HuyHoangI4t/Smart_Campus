@@ -24,23 +24,38 @@ const verifyToken = async (req, res, next) => {
       });
     }
 
-    // Token format: jwt-token-{mssv_or_id}-{timestamp}-{signature?}
+    // Token format: jwt-token-{mssv_or_id}-{timestamp}-{signature}
     if (token.startsWith('jwt-token-')) {
       const parts = token.split('-');
+      if (parts.length !== 5) {
+        return res.status(401).json({
+          success: false,
+          message: 'Cấu trúc token xác thực không hợp lệ.'
+        });
+      }
+
       const identifier = parts[2];
       const timestamp = parts[3];
       const signature = parts[4];
 
-      // Kiểm tra thời hạn hiệu lực của token (Tối đa 30 ngày)
-      const tokenTime = parseInt(timestamp, 10);
+      // Bắt buộc timestamp hợp lệ (không bỏ qua khi timestamp = 0 hoặc NaN) và trong hạn 30 ngày
+      if (!/^\d+$/.test(timestamp)) {
+        return res.status(401).json({
+          success: false,
+          message: 'Thời gian hiệu lực của token không hợp lệ.'
+        });
+      }
+      const tokenTime = Number(timestamp);
       const MAX_TOKEN_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-      if (tokenTime && !isNaN(tokenTime) && Date.now() - tokenTime > MAX_TOKEN_AGE_MS) {
+      const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+      const now = Date.now();
+      if (!Number.isFinite(tokenTime) || tokenTime <= 0 || now - tokenTime > MAX_TOKEN_AGE_MS || tokenTime - now > MAX_CLOCK_SKEW_MS) {
         return res.status(401).json({
           success: false,
           message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
         });
       }
-      
+
       let user = null;
       if (identifier) {
         user = (await UserModel.findByMssv(identifier)) || (await UserModel.findById(identifier));
@@ -53,11 +68,11 @@ const verifyToken = async (req, res, next) => {
         });
       }
 
-      // Xác thực chữ ký số HMAC — BẮT BUỘC có signature
-      if (!signature) {
+      // Xác thực chữ ký số HMAC — BẮT BUỘC có signature và so sánh thời gian hằng (constant-time)
+      if (!signature || !/^[a-f0-9]{16}$/i.test(signature)) {
         return res.status(401).json({
           success: false,
-          message: 'Token thiếu chữ ký xác thực. Vui lòng đăng nhập lại.'
+          message: 'Token thiếu chữ ký xác thực hợp lệ. Vui lòng đăng nhập lại.'
         });
       }
 
@@ -67,7 +82,9 @@ const verifyToken = async (req, res, next) => {
         .digest('hex')
         .slice(0, 16);
 
-      if (signature !== expectedSig) {
+      const sigBuf = Buffer.from(signature, 'utf8');
+      const expectedBuf = Buffer.from(expectedSig, 'utf8');
+      if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
         return res.status(401).json({
           success: false,
           message: 'Chữ ký token không hợp lệ hoặc đã bị thay đổi.'
@@ -82,11 +99,10 @@ const verifyToken = async (req, res, next) => {
       success: false,
       message: 'Định dạng token không được hỗ trợ.'
     });
-  } catch (error) {
+  } catch {
     return res.status(401).json({
       success: false,
-      message: 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ.',
-      error: error.message
+      message: 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ.'
     });
   }
 };

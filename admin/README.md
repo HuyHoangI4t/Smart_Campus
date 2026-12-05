@@ -1,119 +1,179 @@
-# 🛡️ Smart Campus Admin Portal (Web Quản trị Hệ thống)
+# Smart Campus Admin Portal
 
-<p align="center">
-  <img src="https://img.shields.io/badge/React-19.3-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />
-  <img src="https://img.shields.io/badge/Vite-8.4-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 8" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS-v4.3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
-  <img src="https://img.shields.io/badge/Leaflet-1.9.4-199900?style=for-the-badge&logo=leaflet&logoColor=white" alt="Leaflet" />
-  <img src="https://img.shields.io/badge/Socket.io-4.8-010101?style=for-the-badge&logo=socketdotio&logoColor=white" alt="Socket.IO" />
-</p>
+Cổng quản trị web dành cho quản trị viên Smart Campus. Giao diện được xây dựng bằng React và Vite; backend cung cấp API dữ liệu và Socket.IO realtime.
 
-Cổng quản trị viên (**Web Admin Portal**) của hệ sinh thái **Smart Campus — Trường Đại học Tây Nguyên (TNU)**, được xây dựng bằng **React 19 + Vite 8 + Tailwind CSS v4** (đồng bộ công nghệ với Frontend Mobile) và phục vụ qua Express Server trên cổng `5001`.
+## 1. Mục tiêu và phân hệ
 
----
+### Dashboard
 
-## 📌 1. Các phân hệ chức năng chính
+- Tổng hợp số tài khoản, sinh viên, địa điểm, thông báo, phản ánh và SOS.
+- Biểu đồ thống kê theo tuần và dữ liệu hoạt động.
+- Lối tắt đến các khu vực quản lý và hiển thị một số hoạt động gần đây.
+- Cập nhật khi nhận sự kiện Socket.IO; người dùng có thể làm mới thủ công.
 
-1. **🔐 Đăng nhập Quản trị (`LoginView.jsx`)**
-   - Xác thực JWT Admin (`/api/auth/login`), lưu phiên làm việc an toàn qua `AuthContext.jsx`.
-2. **📊 Dashboard Thống kê Thời gian thực (`DashboardPage.jsx`)**
-   - Theo dõi số lượng người dùng, thông báo, ý kiến phản hồi, cảnh báo SOS và biểu đồ tương tác (`Chart.js`) tự động cập nhật khi có sự kiện Socket.IO.
-3. **👥 Quản lý Người dùng (`UsersPage.jsx`, `UserModal.jsx`)**
-   - Tìm kiếm và lọc theo MSSV, Họ tên, Email, Lớp, Khoa, vai trò.
-   - Thêm/sửa/xóa tài khoản; hỗ trợ tải ảnh đại diện từ máy (tự chuyển Base64) hoặc dán URL kèm xem trước.
-4. **🗺️ Bản Đồ & Trực Ban SOS (`LocationsAndSosPage.jsx`)**
-   - Thanh menu gộp gọn tab **"Bản Đồ & Trực Ban SOS"** với 2 badge đếm độc lập và **2 bản đồ Leaflet tách biệt hoàn toàn**:
-     - **Bản đồ Địa Điểm Khuôn Viên (`CampusMapCard.jsx`):** Quản lý 40 địa điểm chuẩn hóa (`LocationModal.jsx`), lấy tọa độ click chuột trực tiếp, **vẽ & biên tập mạng lưới 25 tuyến đường đi bộ nội khu** (`SavePathModal.jsx`, `ManagePathsModal.jsx`) và nút khôi phục dữ liệu mặc định.
-     - **Bản đồ Trực Ban Cứu Hộ SOS 24/7 (`SosMapCard.jsx`):** Theo dõi tín hiệu SOS thời gian thực qua Socket.IO (kèm âm thanh cảnh báo & badge chưa xử lý), hỗ trợ tự động chuyển sub-tab SOS và cuộn/focus tới bản đồ cứu hộ khi điều hướng từ Dashboard hoặc thanh tìm kiếm.
-5. **📢 Quản lý Thông báo (`NotificationsPage.jsx`, `NotifEditModal.jsx`)**
-   - Tạo, chỉnh sửa, phân loại và xóa thông báo nội bộ hiển thị trên ứng dụng sinh viên.
-6. **💬 Tiếp nhận & Xử lý Phản hồi (`FeedbackPage.jsx`, `FeedbackDetailModal.jsx`)**
-   - Xem chi tiết ý kiến sinh viên kèm số sao đánh giá và cập nhật trạng thái xử lý (`Chờ tiếp nhận` → `Đang xử lý` → `Đã giải quyết`).
+### Tài khoản và sinh viên
 
----
+- Tìm kiếm/lọc theo dữ liệu tài khoản được backend trả về.
+- Thêm, sửa và xóa tài khoản.
+- Cập nhật vai trò, thông tin hồ sơ và các trường được form quản lý hỗ trợ.
 
-## 🚀 2. Cài đặt & Khởi chạy
+### Bản đồ và trực ban SOS
 
-### Bước 1: Cài đặt dependencies
-```bash
-cd admin
-npm install
+- Chọn giữa quản lý địa điểm khuôn viên và bản đồ trực ban SOS.
+- Chuyển giữa chế độ bản đồ và danh sách.
+- Tạo/sửa/xóa địa điểm, chọn tọa độ trên bản đồ và quản lý các tuyến đường.
+- Xem cảnh báo SOS, mở vị trí và cập nhật trạng thái.
+
+### Thông báo
+
+- Soạn, chỉnh sửa và xóa thông báo gửi tới ứng dụng.
+- Xem lịch sử thông báo và trường dữ liệu theo form hiện có.
+
+### Phản ánh
+
+- Xem danh sách phản ánh, mở chi tiết và cập nhật trạng thái xử lý.
+- Theo dõi sự kiện cập nhật khi backend phát notification realtime.
+
+## 2. Kiến trúc giao diện
+
+```text
+src/
+├── App.jsx                     # Auth, shell, tab và điều phối dữ liệu
+├── components/                 # Sidebar, topbar, modal, toast
+├── context/                    # AuthContext, ToastContext
+├── services/
+│   ├── api.js                  # REST client
+│   └── socketService.js        # Socket.IO client
+└── features/
+    ├── auth/
+    ├── dashboard/
+    ├── users/
+    ├── locations/
+    ├── notifications/
+    └── feedback/
 ```
 
-### Bước 2: Cấu hình biến môi trường (`.env`)
-Tham khảo [`.env.example`](.env.example):
-```dotenv
-# Cổng chạy Web Admin Portal
-PORT=5001
+`App.jsx` giữ tab hiện tại, điều phối refresh/search và truyền dữ liệu cần thiết tới các trang. Mỗi feature quản lý giao diện và trạng thái riêng. Các yêu cầu quản trị được gửi tới `/api/admin/*`.
 
-# Địa chỉ API Backend (Express + MySQL)
+## 3. Công nghệ
+
+- React 19 và Vite 8.
+- Tailwind CSS 4 qua plugin Vite.
+- Chart.js cho biểu đồ.
+- Leaflet cho bản đồ khuôn viên và SOS.
+- `socket.io-client` cho cập nhật realtime.
+- Express trong `server.js` để phục vụ bản build và endpoint runtime `/env.js`.
+
+## 4. Đăng nhập và quyền truy cập
+
+- Giao diện đăng nhập gọi API xác thực backend.
+- Thông tin phiên/token được quản lý bởi `AuthContext` và service API.
+- Backend áp dụng kiểm tra Bearer token và role `admin` cho router `/api/admin`.
+- Khi phiên hết hạn hoặc API trả lỗi xác thực, client yêu cầu đăng nhập lại.
+
+Không lưu token/secret vào mã nguồn hoặc README. Tài khoản khởi tạo được quản lý bởi seeder/backend; phải cấu hình và đổi thông tin khởi tạo trước khi dùng trong môi trường chia sẻ.
+
+## 5. API và sự kiện realtime
+
+Các nhóm API chính:
+
+| Endpoint | Mục đích |
+|---|---|
+| `GET /api/admin/stats` | Số liệu Dashboard và biểu đồ. |
+| `GET/POST /api/admin/users`, `PUT/DELETE /api/admin/users/:id` | Quản lý tài khoản. |
+| `GET/POST /api/admin/notifications`, `PUT/DELETE /api/admin/notifications/:id` | Quản lý thông báo. |
+| `GET /api/admin/feedback`, `PUT /api/admin/feedback/:id/status`, `DELETE /api/admin/feedback/:id` | Theo dõi phản ánh. |
+| `GET /api/admin/sos`, `PUT /api/admin/sos/:id/status`, `DELETE /api/admin/sos/:id` | Theo dõi cảnh báo SOS. |
+| `/api/admin/locations` và `/api/admin/locations/:id` | CRUD địa điểm; `/reset` khôi phục dữ liệu mặc định. |
+| `/api/admin/paths` và `/api/admin/paths/:id` | CRUD tuyến đường; `/reset` khôi phục dữ liệu mặc định. |
+
+Các sự kiện Socket.IO được sử dụng gồm `stats_update`, `activity_update`, `new_sos`, `sos_status_changed`, `new_feedback` và nhóm `notifications_changed`/các sự kiện thông báo.
+
+Chi tiết request/response xem trong Swagger tại `http://localhost:5000/api-docs`.
+
+## 6. Cài đặt và chạy
+
+### Development
+
+```powershell
+cd admin
+npm install
+npm run dev
+```
+
+Vite mặc định chạy tại `http://localhost:5001`.
+
+### Production
+
+Tạo `admin/.env` từ `.env.example`, cấu hình API URL, sau đó:
+
+```powershell
+npm run build
+npm start
+```
+
+`server.js` phục vụ `dist/` tại `/` và `/portal`, đồng thời cấp `window.__ENV__` qua `/env.js`. Vite cũng nạp `API_URL` từ môi trường để cấp cấu hình cho client; có thể dùng `VITE_API_URL` làm biến thay thế ở phía client. Mặc định phát triển trỏ tới backend `http://localhost:5000`.
+
+### Cấu hình
+
+`admin/.env.example`:
+
+```dotenv
+PORT=5001
 API_URL=http://localhost:5000
 ```
 
-### Bước 3: Chạy ở môi trường Dev hoặc Production
-- **Phát triển (Vite HMR tại `:5001`):**
-  ```bash
-  npm run dev
-  ```
-- **Build Production ra `dist/`:**
-  ```bash
-  npm run build
-  ```
-- **Chạy Express Server phục vụ `dist/` (tự động build nếu chưa có `dist/index.html`):**
-  ```bash
-  npm start
-  ```
-  > Server phục vụ giao diện SPA tại cả `http://localhost:5001/` và `http://localhost:5001/portal`, đồng thời cấp biến runtime `window.__ENV__` qua `/env.js` và `/portal/env.js`.
+Đây là giá trị phát triển. Hãy dùng URL backend phù hợp với môi trường triển khai và không commit thông tin nhạy cảm.
 
-### Tài khoản quản trị mặc định (Seeder Backend)
-- **Tên đăng nhập:** `admin`
-- **Mật khẩu:** `admin123` *(có thể thay đổi qua biến `ADMIN_DEFAULT_PASSWORD` ở `backend/.env`)*
+## 7. Kiểm thử
 
----
+Các kiểm tra admin hiện nằm trong nhóm test ở repository root:
 
-## 🧪 3. Kiểm thử Admin Portal
-
-```bash
-# Chạy từ thư mục gốc LTDDDNT/
+```powershell
+cd ..
 node tests/apk_fixes/test_admin_react_migration.js
 node tests/apk_fixes/test_admin_map_menu_cleanup.js
 ```
 
----
+Build kiểm tra cú pháp/bundle:
 
-## 📁 4. Cấu trúc Thư mục `admin/`
+```powershell
+cd admin
+npm run build
+```
+
+Repository chưa có test runner giao diện riêng như Playwright/RTL hoặc báo cáo coverage cho Admin Portal.
+
+## 8. Cấu trúc chi tiết
 
 ```text
 admin/
-├── index.html                           # HTML entry cho Vite React
-├── vite.config.mjs                      # Cấu hình Vite 8 + @tailwindcss/vite
-├── server.js                            # Express server phục vụ dist/, /portal & /env.js
-├── .env.example                         # Biến môi trường mẫu
+├── server.js
+├── index.html
+├── vite.config.mjs
+├── .env.example
 ├── package.json
-├── dist/                                # Bản build production (tạo bởi vite build)
 └── src/
-    ├── main.jsx                         # Mount ứng dụng React 19
-    ├── App.jsx                          # Điều phối Auth, Layout & điều hướng các trang
-    ├── index.css                        # Tailwind CSS v4 (@import "tailwindcss") & custom styles
-    ├── constants/campusData.js          # Dữ liệu tham chiếu khuôn viên
-    ├── utils/formatters.js              # Hàm định dạng ngày giờ, nhãn trạng thái
-    ├── services/
-    │   ├── api.js                       # Client REST API (đọc window.__ENV__.API_URL)
-    │   └── socketService.js             # Kết nối Socket.IO Realtime tới Backend
-    ├── context/
-    │   ├── AuthContext.jsx              # Trạng thái đăng nhập Admin & Bearer token
-    │   └── ToastContext.jsx             # Thông báo Toast toàn cục
+    ├── App.jsx
+    ├── index.css
     ├── components/
-    │   ├── Sidebar.jsx                  # Menu điều hướng tinh gọn (1 tab Bản Đồ & SOS)
-    │   ├── Topbar.jsx                   # Thanh tiêu đề & thông tin quản trị viên
-    │   ├── ConfirmModal.jsx             # Modal xác nhận xóa/khôi phục
-    │   └── ToastContainer.jsx           # Hiển thị toast thông báo
+    ├── context/
+    ├── services/
+    ├── utils/
     └── features/
-        ├── auth/LoginView.jsx           # Màn hình đăng nhập Admin
-        ├── dashboard/DashboardPage.jsx  # Thống kê & biểu đồ Chart.js
-        ├── users/                       # UsersPage.jsx, UserModal.jsx
-        ├── locations/                   # LocationsAndSosPage.jsx, CampusMapCard.jsx, SosMapCard.jsx,
-        │                                # LocationModal.jsx, SavePathModal.jsx, ManagePathsModal.jsx
-        ├── notifications/               # NotificationsPage.jsx, NotifEditModal.jsx
-        └── feedback/                    # FeedbackPage.jsx, FeedbackDetailModal.jsx
+        ├── auth/
+        ├── dashboard/
+        ├── users/
+        ├── locations/
+        ├── notifications/
+        └── feedback/
 ```
+
+## 9. Lưu ý vận hành
+
+- Backend phải chạy và truy cập được; kiểm tra `/api/health` trước khi đánh giá dữ liệu dashboard.
+- Socket.IO phụ thuộc vào kết nối liên tục; khi mất kết nối cần dùng thao tác làm mới hoặc kết nối lại.
+- Dữ liệu bản đồ/tuyến đường được lưu trong MySQL; thao tác reset có thể ghi đè dữ liệu tùy chỉnh nên cần xác nhận trước khi sử dụng.
+- Build có thể hiển thị cảnh báo chunk lớn hoặc `/env.js` tùy cách build/serve; cần phân biệt cảnh báo đóng gói với lỗi runtime API.
+
+Đọc thêm [README tổng thể](../README.md) và [README backend](../backend/README.md).

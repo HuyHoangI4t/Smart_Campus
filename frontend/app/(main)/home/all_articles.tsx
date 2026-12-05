@@ -22,7 +22,6 @@ import {
   readLocalCache,
   NewsOrAnnouncementItem,
   getNewsImageUrl,
-  CAMPUS_FALLBACK_IMAGES,
 } from "../../../src/services/api";
 
 type TabFilter = "all" | "announcement" | "news";

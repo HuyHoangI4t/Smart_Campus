@@ -56,15 +56,16 @@ async function getProfile(mssv) {
         if (user) {
           user.ho_ten = syncResult.studentName;
         } else {
-          await db.query(
-            'INSERT INTO users (mssv, ho_ten, email, password) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE ho_ten = ?',
-            [mssv, syncResult.studentName, `${mssv}@sv.ttn.edu.vn`, '123456', syncResult.studentName]
-          );
-          const [refetched] = await db.query(
-            'SELECT id, mssv, ho_ten, email, so_dien_thoai, lop, khoa, avatar FROM users WHERE mssv = ?',
-            [mssv]
-          );
-          if (refetched.length > 0) user = refetched[0];
+          // Không tự động tạo tài khoản với mật khẩu mặc định để tránh chiếm quyền tài khoản
+          user = {
+            mssv,
+            ho_ten: syncResult.studentName,
+            email: `${mssv}@sv.ttn.edu.vn`,
+            so_dien_thoai: null,
+            lop: null,
+            khoa: null,
+            avatar: DEFAULT_AVATAR,
+          };
         }
       }
     } catch (error) {

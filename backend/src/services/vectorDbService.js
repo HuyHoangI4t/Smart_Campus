@@ -140,31 +140,14 @@ class VectorDbService {
   }
 
   /**
-   * Khởi tạo bảng campus_knowledge và nạp toàn bộ dữ liệu từ DB vào vector space
+   * Nạp dữ liệu tri thức vào vector space từ bảng campus_knowledge đã được khởi tạo.
    */
   async initializeVectorStore() {
     if (this.isInitializing) return;
     this.isInitializing = true;
 
     try {
-      // 1. Tạo bảng campus_knowledge nếu chưa có
-      await db.query(`
-        CREATE TABLE IF NOT EXISTS campus_knowledge (
-          id INT AUTO_INCREMENT PRIMARY KEY,
-          category VARCHAR(100) NOT NULL,
-          title VARCHAR(500) NOT NULL,
-          content LONGTEXT NOT NULL,
-          keywords VARCHAR(500) DEFAULT NULL,
-          source_table VARCHAR(100) DEFAULT 'system',
-          source_id INT DEFAULT NULL,
-          embedding LONGTEXT DEFAULT NULL,
-          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-          INDEX idx_ck_cat (category)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-      `);
-
-      // 2. Cập nhật hoặc chèn các tài liệu tri thức chuẩn vào MySQL
+      // 1. Cập nhật hoặc chèn các tài liệu tri thức chuẩn vào MySQL
       const [existingRows] = await db.query("SELECT id, title FROM campus_knowledge");
       const titleToIdMap = new Map(existingRows.map((r) => [r.title, r.id]));
 
@@ -185,7 +168,7 @@ class VectorDbService {
         }
       }
 
-      // 3. Đồng bộ các địa điểm trong map_locations vào campus_knowledge
+      // 2. Đồng bộ các địa điểm trong map_locations vào campus_knowledge
       try {
         const [locations] = await db.query(
           "SELECT id, name, category, building, floor, description FROM map_locations WHERE name IS NOT NULL AND name != ''"
@@ -206,7 +189,7 @@ class VectorDbService {
         console.warn("⚠️ [Location Sync Notice]:", locErr.message);
       }
 
-      // 4. Lấy tất cả bản ghi cần tạo Vector Embeddings
+      // 3. Lấy tất cả bản ghi cần tạo Vector Embeddings
       const [allDocs] = await db.query("SELECT id, title, content, embedding FROM campus_knowledge");
 
       let updatedCount = 0;
@@ -230,7 +213,7 @@ class VectorDbService {
         console.log(`✅ [Vector Store]: Đã chuyển đổi và lưu ${updatedCount} vector embeddings vào MySQL.`);
       }
 
-      // 5. Nạp toàn bộ vectors vào bộ nhớ RAM để tra cứu siêu tốc
+      // 4. Nạp toàn bộ vectors vào bộ nhớ RAM để tra cứu siêu tốc
       const [cachedRows] = await db.query("SELECT id, title, content, category, embedding FROM campus_knowledge");
       this.memoryVectors = cachedRows.map((row) => {
         let parsed = null;

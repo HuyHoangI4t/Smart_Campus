@@ -603,8 +603,20 @@ exports.getProfile = async (req, res) => {
   }
 };
 
+// Helper xác định MSSV được ủy quyền (chống IDOR cho các thao tác ghi dữ liệu)
+const resolveAuthorizedMssv = async (req) => {
+  if (req.user && req.user.mssv) {
+    if (req.user.role === 'admin') {
+      const requested = await getMssvFromReq(req);
+      return requested && requested !== 'guest' ? requested : req.user.mssv;
+    }
+    return String(req.user.mssv).trim();
+  }
+  return getMssvFromReq(req);
+};
+
 exports.updateProfile = async (req, res) => {
-  const mssv = await getMssvFromReq(req);
+  const mssv = await resolveAuthorizedMssv(req);
   try {
     const student = await studentService.updateProfile(mssv, req.body);
     if (!student) {
@@ -625,7 +637,7 @@ exports.updateProfile = async (req, res) => {
  */
 exports.createCustomSchedule = async (req, res) => {
   try {
-    const mssv = await getMssvFromReq(req);
+    const mssv = await resolveAuthorizedMssv(req);
     const result = await studentService.createCustomSchedule(mssv, req.body || {});
     return res.status(result.status).json(result.body);
   } catch (error) {
@@ -643,7 +655,7 @@ exports.createCustomSchedule = async (req, res) => {
 exports.updateCustomSchedule = async (req, res) => {
   try {
     const { id } = req.params;
-    const mssv = await getMssvFromReq(req);
+    const mssv = await resolveAuthorizedMssv(req);
     const result = await studentService.updateCustomSchedule(mssv, id, req.body || {});
     return res.status(result.status).json(result.body);
   } catch (error) {
@@ -658,7 +670,7 @@ exports.updateCustomSchedule = async (req, res) => {
 exports.deleteCustomSchedule = async (req, res) => {
   try {
     const { id } = req.params;
-    const mssv = await getMssvFromReq(req);
+    const mssv = await resolveAuthorizedMssv(req);
     const result = await studentService.deleteCustomSchedule(mssv, id);
     return res.status(result.status).json(result.body);
   } catch (error) {

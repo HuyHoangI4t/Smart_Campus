@@ -1,110 +1,180 @@
-# 📱 Smart Campus Mobile Application (Frontend)
+# Smart Campus Mobile
 
-<p align="center">
-  <img src="https://img.shields.io/badge/React_Native-0.81.5-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React Native" />
-  <img src="https://img.shields.io/badge/Expo-SDK_54-000020?style=for-the-badge&logo=expo&logoColor=white" alt="Expo" />
-  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Expo_Router-v6-000020?style=for-the-badge&logo=expo&logoColor=white" alt="Expo Router" />
-  <img src="https://img.shields.io/badge/Android_Widgets-3_Widgets-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Widgets" />
-</p>
+Ứng dụng dành cho sinh viên và khách sử dụng Smart Campus. Phân hệ được xây dựng bằng React Native, Expo SDK, TypeScript và Expo Router; các màn hình Android Widgets được đăng ký qua `react-native-android-widget`.
 
-Ứng dụng di động sinh viên **Smart Campus — Trường Đại học Tây Nguyên (TNU)**, xây dựng bằng **React Native `0.81.5`**, **Expo SDK `54`**, **TypeScript `5.9`** và điều hướng **Expo Router `v6`**.
+## 1. Chức năng
 
----
+### Tài khoản và hồ sơ
 
-## ✨ 1. Tính năng nổi bật
+- Đăng nhập, đăng ký/xác minh OTP, khôi phục mật khẩu và đổi mật khẩu.
+- Xem và cập nhật hồ sơ theo các API được backend cung cấp.
+- Một số màn hình công khai có thể dùng ở chế độ khách; chức năng gắn với dữ liệu cá nhân yêu cầu đăng nhập.
 
-1. **🛡️ Chính sách Không Dữ liệu Giả (Zero Mock Data)**
-   - Toàn bộ Lịch học, Điểm số, Thông báo, Tin tức và Widgets sử dụng 100% dữ liệu thực; hiển thị trạng thái trống rõ ràng nếu chưa có dữ liệu.
-2. **📊 Bảng điểm, Chi tiết thành phần & Mục tiêu GPA ("A full")**
-   - Hiển thị GPA hệ 10, GPA hệ 4, tín chỉ tích lũy, xếp loại học lực; hỗ trợ lọc học kỳ, popup chi tiết từng môn (`CourseDetailModal`) và màn hình bảng điểm thành phần ([`grades_detail.tsx`](<app/(main)/grades/grades_detail.tsx>)).
-   - **Mục tiêu GPA (`GpaGoalModal.tsx`, `gpaGoalCalculator.ts`):** Nằm ngay trong thẻ tổng kết điểm; cho phép chọn **Khá (2.5)** / **Giỏi (3.2)** / **Xuất sắc (3.6)** hoặc tự chỉnh, **nhập số trực tiếp Tổng tín chỉ**, tính ngay nếu **A full** phần còn lại có đạt mục tiêu hay không và gợi ý chọn môn `F/D/C/B` cần học cải thiện lên `A`.
-3. **🤖 Trợ lý AI TTN Smart Bot**
-   - Giao diện Glassmorphism Dark/Light Mode, tối ưu bàn phím Android (`Animated.Value` + `softwareKeyboardLayoutMode: "resize"`) và bóng chat nổi [`FloatingChatBot.tsx`](src/features/chat/components/FloatingChatBot.tsx).
-   - Nắm dữ liệu cá nhân (`useStudentChatContext.ts`) & tính năng trong app; khi hỏi tin tức/thông báo hiển thị **1 thẻ Xem tin** ngay trong tin nhắn kèm nút **Xem tin** (mở [`home_detail.tsx`](<app/(main)/home/home_detail.tsx>)), **Mở link gốc** và danh sách **File đính kèm PDF** tải qua proxy backend.
-4. **🗺️ Bản đồ Số Leaflet & Dẫn đường Dijkstra**
-   - 40 địa điểm khuôn viên chuẩn hóa, 25 tuyến đường nội khu, tự xoay bản đồ theo hướng di chuyển, la bàn định hướng và **Chế độ Khách (Guest Mode)** không đòi quyền thiết bị ngoài ý muốn.
-5. **📅 Thời khóa biểu Tuần động & Lớp học Online**
-   - Tự tính tuần hiện tại (`dateUtils.ts`), cho phép tự thêm/sửa/xóa lịch học bù/kiểm tra (`ScheduleCustomModal.tsx`), nhận diện lớp **Online** để mở/sao chép link Google Meet (`ScheduleRoomDirectionModal.tsx`).
-6. **📌 3 Android Home Screen Widgets (`src/widgets/`)**
-   - **`ScheduleWidget`**: Lịch học trong ngày.
-   - **`GradesWidget`**: GPA hệ 4, hệ 10, tín chỉ tích lũy và xếp loại.
-   - **`SosWidget`**: Nút phát tín hiệu SOS khẩn cấp 1 chạm.
-7. **🚨 SOS Realtime & Thông báo Đẩy**
-   - Nhận cảnh báo SOS toàn cục qua `SosAlertModal.tsx` (lọc tự gửi theo `client_id`, tính khoảng cách GPS tới người gặp nạn), push notifications so sánh điểm mới vs cũ (`notificationService.native.ts`), hiển thị toàn màn hình Android (`sticky-immersive`).
+### Trang chủ
 
----
+- Tổng hợp lịch học sắp tới, GPA, tin tức và thông báo.
+- Mở danh sách/bài viết chi tiết và các hành động nhanh.
+- Thẻ “lớp tiếp theo” có các trạng thái đang học, sắp tới và không có lịch. Logic hiện bỏ Thứ Bảy/Chủ Nhật và tìm lớp tiếp theo trong những tuần sau nếu không còn lớp phù hợp trong ngày hiện tại.
 
-## 🚀 2. Cài đặt & Khởi chạy
+### Thời khóa biểu
 
-### Bước 1: Cài đặt dependencies
-```bash
+- Xem lịch theo tuần và ngày, chuyển tuần và xem thông tin học phần.
+- Thêm, chỉnh sửa hoặc xóa lịch cá nhân theo luồng UI được cung cấp.
+- Mở hướng dẫn đường tới phòng học khi ánh xạ được phòng tới địa điểm.
+- Nhận diện một số thông tin lớp học trực tuyến và cung cấp hành động mở link khi dữ liệu có sẵn.
+
+### Kết quả học tập
+
+- Xem điểm học phần, chi tiết điểm và GPA theo dữ liệu backend.
+- Xem tín chỉ và xếp loại được tính từ dữ liệu điểm.
+- Mô phỏng mục tiêu GPA dựa trên thông tin tín chỉ/điểm còn lại.
+
+### Bản đồ khuôn viên
+
+- Hiển thị bản đồ Leaflet trong WebView, các điểm và tuyến đường khuôn viên.
+- Tìm kiếm địa điểm, định vị và dẫn đường khi quyền/dữ liệu vị trí phù hợp.
+- Tài nguyên Leaflet được nạp bất đồng bộ và giữ Promise/cache trong module để tránh khởi tạo lại liên tục.
+
+### Tin tức, chatbot, phản ánh và SOS
+
+- Đọc tin/thông báo được backend tổng hợp, xem nội dung và tệp đính kèm nếu có.
+- Hỏi TTN Smart Bot và mở hành động gợi ý.
+- Gửi phản ánh và xem trạng thái.
+- Gửi tín hiệu SOS, dùng GPS khi người dùng cấp quyền và nhận cập nhật realtime khi kết nối.
+
+### Android Widgets
+
+| Widget | Dữ liệu hiển thị |
+|---|---|
+| `ScheduleWidget` | Lịch học hôm nay và lớp kế tiếp. |
+| `GradesWidget` | GPA, điểm và thông tin tín chỉ. |
+| `SosWidget` | Lối tắt thao tác SOS. |
+
+Đăng ký widget và kích thước ban đầu được khai báo trong `app.json`; xử lý tác vụ nằm trong `src/widgets/widgetTaskHandler.tsx`.
+
+## 2. Route và cấu trúc giao diện
+
+Expo Router ánh xạ các tệp trong `app/` thành màn hình:
+
+| Route | Mục đích |
+|---|---|
+| `(auth)/index` | Đăng nhập, đăng ký và chế độ khách. |
+| `(auth)/forgot-password` | Quy trình khôi phục mật khẩu. |
+| `(main)/home/index` | Trang chủ. |
+| `(main)/schedule/index` | Thời khóa biểu. |
+| `(main)/map/index` | Bản đồ và chỉ đường. |
+| `(main)/grades/index` | Tổng quan điểm/GPA. |
+| `(main)/grades/grades_detail` | Chi tiết điểm. |
+| `(main)/profile/index` | Hồ sơ và cài đặt liên quan. |
+| `(main)/profile/settings` | Cài đặt ứng dụng. |
+| `(main)/profile/change_password` | Đổi mật khẩu. |
+| `(main)/feedback/index` | Gửi/xem phản ánh. |
+| `(main)/sos/index` | SOS và liên hệ hỗ trợ. |
+| `(main)/chat/index` | TTN Smart Bot. |
+| `(main)/home/home_detail`, `(main)/home/all_articles` | Chi tiết và danh sách bài viết. |
+
+`app/(main)/_layout.tsx` cấu hình tab chính, floating chatbot, Socket.IO và một lần nạp dữ liệu nền sau khi giao diện đã mount.
+
+## 3. Kiến trúc phía client
+
+```text
+app/                  Expo Router và bố cục màn hình
+src/features/         UI/logic theo tính năng
+src/services/api/     REST, timeout, headers, cache và dedup request
+src/services/         Socket.IO, thông báo, quyền thiết bị, widget
+src/context/          Theme và trạng thái chia sẻ
+src/widgets/          Android widgets và task handler
+```
+
+API client:
+
+- Lấy token và mã sinh viên từ AsyncStorage để tạo request headers.
+- Có timeout request, cache trong bộ nhớ/AsyncStorage và helper chống gửi trùng request đang chạy.
+- Base URL được chọn tại `src/services/get_IPv4.ts`: web dev dùng `localhost:5000`; Expo Go trên thiết bị thử lấy host Metro; production dùng URL khai báo trong module này.
+- Khi kiểm thử thiết bị thật, điện thoại phải truy cập được máy chạy backend qua mạng và firewall.
+
+## 4. Công nghệ và yêu cầu nền tảng
+
+- React Native 0.81, React 19, Expo SDK 54, TypeScript.
+- Expo Router 6, React Navigation, Reanimated, Safe Area Context.
+- AsyncStorage, WebView, Expo Location, Notifications và Image Picker.
+- `react-native-android-widget` cho các widget trên Android.
+
+Quyền vị trí, camera, thư viện ảnh và thông báo được khai báo qua `app.json`/config plugin. Một số khả năng native cần được xác minh bằng development build hoặc APK; Expo Go không đại diện cho tất cả hành vi native.
+
+## 5. Cài đặt và chạy
+
+```powershell
 cd frontend
 npm install
-```
-
-### Bước 2: Chuyển đổi chế độ Dev (Expo Go) hoặc Build APK
-```bash
-# Khi chạy phát triển trên Expo Go:
 npm run mode:dev
+npx expo start --go
+```
 
-# Khi chuẩn bị prebuild / EAS Build file APK độc lập:
+Các lệnh dự án:
+
+```powershell
+npm run web
+npm run android
+npm run lint
 npm run mode:apk
-```
-> Xem thêm hướng dẫn đóng gói APK tại [`../HUONG_DAN_UNCOMMENT_KHI_BUILD_APK.md`](../HUONG_DAN_UNCOMMENT_KHI_BUILD_APK.md).
-
-### Bước 3: Khởi chạy & Kiểm tra TypeScript
-```bash
-npx expo start --go     # Quét QR bằng Expo Go, hoặc nhấn a (Android) / w (Web)
-npx tsc --noEmit        # Kiểm tra lỗi TypeScript toàn frontend
-npm run lint            # Kiểm tra ESLint (Expo)
+npx tsc --noEmit
 ```
 
----
+`mode:dev` và `mode:apk` là script kiểm tra/chuẩn bị cấu hình entry cho Expo Go hoặc build native; chúng không tự thay thế toàn bộ quy trình build/release của Android.
 
-## 🛠️ 3. Cấu hình Kết nối Backend API
+## 6. Kiểm thử
 
-- Tự động phát hiện địa chỉ IPv4 LAN tại [`src/services/get_IPv4.ts`](src/services/get_IPv4.ts) và [`src/services/api/client.ts`](src/services/api/client.ts):
-  - **Web Browser:** gọi `http://localhost:5000/api`.
-  - **Expo Go trên điện thoại thật:** tự ghép IPv4 LAN của máy đang chạy Metro (cần chung Wi-Fi và mở cổng `5000`).
-  - **APK Production:** đọc `extra.apiUrl` cấu hình trong [`app.json`](app.json).
+Các bài test dùng chung nằm ở thư mục gốc:
 
----
+```powershell
+cd ..
+node tests/home/test_home_next_class.js
+node tests/schedule/run_all_tests.js
+node tests/map/test_lazy_map_startup.js
+node tests/widgets/test_widget_data.js
+node tests/run_all.js
+```
 
-## 📁 4. Cấu trúc Thư mục `frontend/`
+Kiểm tra type và lint:
+
+```powershell
+cd frontend
+npx tsc --noEmit
+npm run lint
+```
+
+Repository hiện dùng script Node.js và kiểm tra TypeScript/lint; chưa cấu hình Jest/Vitest/Detox hay báo cáo coverage thống nhất.
+
+## 7. Lưu ý cấu hình và triển khai
+
+- Cập nhật URL API trong `src/services/get_IPv4.ts` khi đổi backend hoặc môi trường.
+- Không commit token, thông tin sinh viên hoặc khóa dịch vụ.
+- Kiểm tra quyền GPS, thông báo và camera trên thiết bị mục tiêu.
+- Kiểm tra widgets trên Android build native; cấu hình widget nằm trong `app.json`.
+- Bản đồ phụ thuộc dữ liệu địa điểm/tuyến đường và quyền vị trí; nếu không có GPS, trải nghiệm sẽ dùng các lựa chọn/điểm tham chiếu thay thế được cung cấp trong UI.
+
+## 8. Cấu trúc thư mục chính
 
 ```text
 frontend/
-├── app/                                  # Expo Router v6 (File-based Routing)
-│   ├── index.tsx                         # Màn hình Splash Deep Sapphire & kiểm tra phiên
-│   ├── _layout.tsx                       # Root Layout (SafeArea, Theme, Full Screen, Push)
-│   ├── (auth)/                           # _layout.tsx, index.tsx (Đăng nhập/Đăng ký/Guest), forgot-password.tsx
-│   └── (main)/                           # Bottom Tabs & các màn hình chính
-│       ├── _layout.tsx                   # Khai báo Tabs, FloatingChatBot & đồng bộ nền
-│       ├── home/                         # index.tsx, all_articles.tsx, home_detail.tsx
-│       ├── schedule/index.tsx            # Thời khóa biểu tuần/ngày & lịch tùy chỉnh
-│       ├── map/index.tsx                 # Bản đồ Leaflet & dẫn đường đi bộ
-│       ├── grades/                       # index.tsx (Tổng kết & Mục tiêu A full), grades_detail.tsx
-│       ├── profile/                      # index.tsx, settings.tsx, change_password.tsx
-│       ├── chat/index.tsx                # Trợ lý AI TTN Smart Bot
-│       ├── feedback/index.tsx            # Gửi ý kiến phản ánh
-│       └── sos/index.tsx                 # Cứu hộ khẩn cấp SOS & 4 hotline
+├── app/
+│   ├── (auth)/
+│   └── (main)/
 ├── src/
-│   ├── components/                       # NavHeader, MainTabs, GlassView, LoginRequiredCard, SosAlertModal, Skeleton...
-│   ├── constants/                        # appColors.ts, glassStyles.ts, globalStyles.ts
-│   ├── context/                          # ThemeContext.tsx (Dark / Light mode)
+│   ├── components/
+│   ├── constants/
+│   ├── context/
 │   ├── features/
-│   │   ├── chat/                         # ChatMessageItem, ChatWelcomeView, FloatingChatBot, useStudentChatContext...
-│   │   ├── grades/                       # components/ (CourseDetailModal, GpaGoalModal), utils/ (gpaGoalCalculator.ts)
-│   │   ├── home/                         # HomeHeader, HomeGpaCard, HomeNextClassCard, HomeNewsSection, HomeNoticeModal...
-│   │   ├── map/                          # leafletHtml, MapControlsOverlay, GPS/Cache hooks...
-│   │   └── schedule/                     # components/ (ScheduleCard, ScheduleCustomModal, ScheduleRoomDirectionModal), utils/...
-│   ├── services/                         # api/, get_IPv4.ts, notificationService.*, permissionService.ts, socketService.ts, widgetService.*
-│   ├── styles/                           # common.styles.ts, screen.styles.ts, theme.ts
-│   ├── utils/                            # safeArea.ts
-│   └── widgets/                          # GradesWidget.tsx, ScheduleWidget.tsx, SosWidget.tsx, widgetTaskHandler.tsx
-├── plugins/withHighRefreshRate.js        # Config plugin tần số quét cao Android
-├── scripts/toggle_apk_mode.js            # Script chuyển đổi chế độ Dev / Build APK
-├── app.json / eas.json
+│   ├── services/
+│   ├── styles/
+│   ├── utils/
+│   └── widgets/
+├── plugins/
+├── scripts/
+├── app.json
+├── eas.json
 └── package.json
 ```
+
+Đọc thêm [tài liệu tổng quan dự án](../README.md) và [mô tả chức năng toàn ứng dụng](../MO_TA_CHUC_NANG_TOAN_UNG_DUNG.md).

@@ -3,10 +3,10 @@
  * CÁC HÀM CẬP NHẬT & SEED DỮ LIỆU (SEEDER & DATA UPDATE FUNCTIONS)
  * ============================================================================
  * Tập trung toàn bộ logic cập nhật, nạp dữ liệu ban đầu và bảo trì database:
- * 1. seedAdminUser: Tạo tài khoản Quản trị viên (admin/admin123)
+ * 1. seedAdminUser: Tạo tài khoản Quản trị viên từ cấu hình môi trường
  * 2. seedMapLocations: Cập nhật & nạp 40 địa điểm Đại học Tây Nguyên
  * 3. seedCampusPaths: Nạp các tuyến đường đi bộ nội bộ
- * 4. runAllSeeders: Thực thi tuần tự toàn bộ seeders
+ * 4. runAllSeeders: Thực thi tuần tự các seed cần thiết khi khởi động
  */
 
 const bcrypt = require('bcryptjs');
@@ -41,7 +41,7 @@ async function seedAdminUser(conn) {
         DEFAULT_ADMIN_USER.khoa,
       ]
     );
-    console.log(`✔ [Seeder] Đã khởi tạo tài khoản Admin (${DEFAULT_ADMIN_USER.mssv}/${DEFAULT_ADMIN_USER.passwordPlain})`);
+    console.log(`✔ [Seeder] Đã khởi tạo tài khoản Admin (${DEFAULT_ADMIN_USER.mssv}).`);
   }
 }
 
@@ -307,12 +307,12 @@ async function seedSampleSosAlerts(conn, options = {}) {
 }
 
 /**
- * Chạy toàn bộ các seeder hệ thống ban đầu khi khởi động backend:
+ * Chạy các seeder hệ thống ban đầu khi khởi động backend:
  * CHỈ tự động nạp 3 thành phần cốt lõi của hệ thống:
  * 1. Tài khoản Quản trị viên (admin / admin123)
  * 2. 40 Địa điểm chính thức khuôn viên ĐH Tây Nguyên
  * 3. 17 Tuyến đường đi bộ nội bộ trường
- * (Toàn bộ các bảng còn lại giữ nguyên hoặc để trống hoàn toàn, KHÔNG nạp dữ liệu mẫu)
+ * Các bảng nghiệp vụ khác không được tự động nạp dữ liệu mẫu khi khởi động.
  * @param {import('mysql2/promise').Connection|import('mysql2/promise').Pool} connection
  */
 async function runAllSeeders(connection) {

@@ -1,241 +1,316 @@
-# 🎓 SMART CAMPUS - HỆ SINH THÁI SỔ TAY & TIỆN ÍCH SINH VIÊN (TNU)
+# Smart Campus — Hệ thống hỗ trợ sinh viên và quản trị khuôn viên
 
-<p align="center">
-  <img src="https://img.shields.io/badge/React_Native-0.81.5-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React Native" />
-  <img src="https://img.shields.io/badge/Expo-SDK_54-000020?style=for-the-badge&logo=expo&logoColor=white" alt="Expo" />
-  <img src="https://img.shields.io/badge/Admin_Portal-React_19_+_Vite_8-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite React" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS-v4.3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
-  <img src="https://img.shields.io/badge/Node.js-18+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js" />
-  <img src="https://img.shields.io/badge/Express.js-4.21-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express" />
-  <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL" />
-  <img src="https://img.shields.io/badge/Socket.io-4.8-010101?style=for-the-badge&logo=socketdotio&logoColor=white" alt="Socket.IO" />
-  <img src="https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge" alt="MIT License" />
-</p>
+Smart Campus là hệ thống đa nền tảng phục vụ hoạt động học tập và vận hành khuôn viên tại Trường Đại học Tây Nguyên. Dự án gồm ứng dụng di động cho sinh viên, cổng quản trị web và backend API dùng chung.
 
-> **Smart Campus** là hệ sinh thái ứng dụng số đa nền tảng dành cho sinh viên và ban quản trị **Trường Đại học Tây Nguyên (TNU)**:
-> - 📱 **Mobile App (`frontend/`):** React Native + Expo SDK 54 (TypeScript), tích hợp Thời khóa biểu động & Online Meet, Bảng điểm & **Mục tiêu GPA / Giả lập "A full"**, Bản đồ số 40 địa điểm & Dẫn đường Dijkstra, Trợ lý AI **TTN Smart Bot** (nắm dữ liệu trong app & kèm thẻ **Xem tin / Link / File đính kèm**), SOS Realtime bán kính 50m và 3 Android Widgets.
-> - 💻 **Web Admin Portal (`admin/`):** React 19 + Vite 8 + Tailwind CSS v4, quản trị Dashboard realtime, Người dùng (Avatar Base64/URL), **Bản Đồ & Trực Ban SOS** tách biệt 2 bản đồ Leaflet, biên tập tuyến đường nội khu, Thông báo và Phản hồi qua Socket.IO.
-> - ⚙️ **Backend API (`backend/`):** Node.js + Express + MySQL 8.0 + Socket.IO + Gemini Vector RAG (`gemini-2.5-flash` / `gemini-embedding-001`), có Cache TTL, Rate Limiter Queue và Cron Sync bảo vệ cổng đào tạo.
+Tài liệu này được tổ chức để vừa giới thiệu sản phẩm, vừa làm cơ sở tổng hợp nội dung cho báo cáo dự án. Chi tiết từng phân hệ được trình bày trong [README Frontend](frontend/README.md), [README Backend](backend/README.md) và [README Admin](admin/README.md).
 
----
+## 1. Bối cảnh và mục tiêu
 
-## ✨ 1. Tính năng nổi bật của Hệ thống
+Thông tin học tập, thông báo, bản đồ khuôn viên và các kênh hỗ trợ thường nằm ở nhiều nơi khác nhau. Smart Campus tập hợp những nhu cầu này vào một hệ thống có thể truy cập từ điện thoại và cổng quản trị.
 
-### 📱 1. Ứng dụng Di động (`frontend/` - Expo / React Native)
-- **🛡️ Chính sách Không Dữ liệu Giả (Zero Mock Data):** Toàn bộ lịch học, điểm số, thông báo, tin tức và widgets dùng 100% dữ liệu thực; hiển thị trạng thái trống rõ ràng khi chưa có dữ liệu.
-- **📊 Bảng điểm, Thành phần & Mục tiêu GPA ("A full"):**
-  - Tổng hợp GPA hệ 4, GPA hệ 10, tín chỉ tích lũy, xếp loại học lực; bấm từng học phần xem điểm thành phần (`ĐBP`, `Thi 1`, `Thi 2`, `Điểm HP`).
-  - **Mô phỏng Mục tiêu GPA (`GpaGoalModal`):** Chọn mốc **Khá (2.5)** / **Giỏi (3.2)** / **Xuất sắc (3.6)** hoặc tự chỉnh; nhập số **Tổng tín chỉ** khóa học để biết nếu **A full** phần còn lại có đạt mục tiêu hay không, và gợi ý chọn môn `F/D/C/B` cần học cải thiện lên `A`.
-- **🤖 Trợ lý AI TTN Smart Bot (Full App Context + Xem tin):**
-  - Hiểu dữ liệu cá nhân và chức năng bên trong app: **Hồ sơ** (MSSV, lớp, khoa, email, SĐT), **TKB** (hôm nay, ngày mai, từng thứ, tìm theo môn, lịch thi/học bù, Online Meet, khung giờ 12 tiết ĐH Tây Nguyên), **Điểm từng môn**, **Học phí**, **Mục tiêu A full**, **40 địa điểm bản đồ & giải mã phòng `X.Y.Z`**, **trạng thái Phản ánh**, **lịch sử SOS** và **Thông báo nội bộ**.
-  - Khi hỏi **Tin tức / Thông báo mới nhất** (`tin tức mới nhất`, `thông báo thi KTHP`...), Bot trả lời kèm **1 thẻ Xem tin** đọc toàn văn trong app, nút **Mở link gốc** và nút tải trực tiếp **File đính kèm (PDF/DOCX)**.
-- **🗺️ Bản đồ Số & Dẫn đường Nội bộ (Leaflet + Dijkstra):**
-  - **40 địa điểm thực tế** (Nhà học 1–12, Nhà 7, Nhà 9 Khoa KHTN&CN/CNTT, Tòa nhà Điều hành, Thư viện Trung tâm, Bệnh viện trường, KTX 1–4, Căn tin...) cùng **25 tuyến đường đi bộ nội khu**.
-  - Xoay bản đồ theo hướng di chuyển, la bàn lọc nhiễu cảm biến, chọn cổng xuất phát và hỗ trợ Chế độ Khách (Guest Mode).
-- **📅 Thời khóa biểu & Phòng học Online:** Xác định tuần học động theo ngày thực, tự thêm/sửa/xóa lịch học bù/thi/cá nhân, nhận diện lớp học **Online** (hiển thị mã & nút mở Google Meet thay vì chỉ đường tòa nhà).
-- **📌 3 Android Home Screen Widgets:** `GradesWidget`, `ScheduleWidget` và `SosWidget` cập nhật trực tiếp ra màn hình chính Android; giao diện hỗ trợ **Full Screen** (`sticky-immersive`) & Dark/Light Mode.
-- **🚨 Cứu hộ SOS & Thông báo Đẩy:** Báo động SOS Realtime qua Socket.IO (lọc `client_id` tự gửi, tính khoảng cách GPS thực tế và hiển thị `SosAlertModal`), so sánh điểm mới vs cũ để báo điểm qua `expo-notifications`.
+Mục tiêu chính:
 
-### 💻 2. Cổng Quản trị Web (`admin/` - Port `5001`)
-- Kiến trúc **React 19 + Vite 8 + Tailwind CSS v4** đồng bộ với Frontend, phục vụ qua Express `server.js` (cả `/` và `/portal`).
-- **📊 Dashboard Realtime:** Biểu đồ Chart.js & thống kê trực tiếp người dùng, phản hồi, SOS.
-- **👥 Quản lý Người dùng:** Tìm kiếm/lọc theo MSSV, lớp, khoa; thêm/sửa tài khoản hỗ trợ upload ảnh chuyển Base64 hoặc URL.
-- **🗺️ Bản Đồ & Trực Ban SOS (2 Bản đồ Tách biệt):**
-  - `CampusMapCard`: Quản lý 40 địa điểm, lấy tọa độ click bản đồ và **vẽ / chỉnh sửa mạng lưới đường đi bộ** Leaflet.
-  - `SosMapCard`: Theo dõi & tiếp nhận tín hiệu SOS khẩn cấp 24/7 theo thời gian thực qua Socket.IO.
-- **📢 Thông báo & 💬 Phản hồi:** Phát thông báo toàn trường và duyệt/chuyển trạng thái phản hồi sinh viên.
+- Giúp sinh viên tra cứu lịch học, điểm, tin tức và thông báo trên một ứng dụng.
+- Hỗ trợ tìm địa điểm và tuyến đi bộ trong khuôn viên.
+- Tạo kênh tiếp nhận phản ánh và gửi yêu cầu SOS.
+- Cung cấp giao diện quản trị để theo dõi, cập nhật dữ liệu và xử lý yêu cầu.
+- Đồng bộ dữ liệu giữa ứng dụng, backend và cơ sở dữ liệu; phát một số cập nhật qua Socket.IO.
 
----
+## 2. Đối tượng sử dụng
 
-## 🚀 2. Kiến trúc Đồng bộ & Tối ưu Quy mô (`backend/`)
+| Vai trò | Mục đích sử dụng |
+|---|---|
+| Khách | Xem các nội dung công khai được cho phép, chẳng hạn trang chủ, tin tức và bản đồ. |
+| Sinh viên | Tra cứu dữ liệu cá nhân, sử dụng tiện ích học tập, gửi phản ánh và SOS. |
+| Quản trị viên | Quản lý tài khoản, dữ liệu khuôn viên, thông báo, phản ánh và cảnh báo SOS. |
+
+Các màn hình có dữ liệu cá nhân hoặc thao tác ghi dữ liệu phụ thuộc vào trạng thái đăng nhập và quyền tương ứng.
+
+## 3. Phạm vi chức năng
+
+### 3.1. Ứng dụng di động (`frontend/`)
+
+- **Tài khoản:** đăng nhập, đăng ký và xác minh OTP, khôi phục mật khẩu, hồ sơ và cài đặt.
+- **Trang chủ:** thông tin tổng quan, điểm, lịch học sắp tới, tin tức và thông báo.
+- **Thời khóa biểu:** xem lịch theo tuần/ngày và quản lý các mục lịch cá nhân được hỗ trợ. Thẻ lịch kế tiếp trên Home phân biệt trạng thái đang học, sắp tới và không có lịch; loại trừ Thứ Bảy, Chủ Nhật và tìm lớp tiếp theo ở các tuần sau.
+- **Bảng điểm:** xem điểm học phần, tổng kết GPA, tín chỉ và công cụ mô phỏng mục tiêu GPA.
+- **Bản đồ:** xem các địa điểm, định vị khi được cấp quyền và tìm tuyến đường trong khuôn viên. Phần Leaflet được nạp trì hoãn để giảm công việc lúc mở tab.
+- **Tin tức và thông báo:** xem danh sách, nội dung chi tiết và tài liệu đính kèm khi nguồn có cung cấp.
+- **TTN Smart Bot:** hỏi đáp dựa trên nội dung hệ thống, dữ liệu được cung cấp cho phiên hỏi đáp và dịch vụ AI đã cấu hình.
+- **Phản ánh và SOS:** gửi yêu cầu, xem trạng thái hoặc nhận cập nhật khi backend phát sự kiện.
+- **Android Widgets:** lịch học, điểm số và lối tắt SOS trên màn hình chính Android.
+
+### 3.2. Cổng quản trị (`admin/`)
+
+- Dashboard gồm số liệu tổng quan, biểu đồ và hoạt động gần đây.
+- Tìm kiếm, lọc và quản lý tài khoản người dùng.
+- Quản lý địa điểm, tuyến đường và bản đồ khuôn viên.
+- Theo dõi, cập nhật trạng thái và xử lý cảnh báo SOS.
+- Soạn, chỉnh sửa và xóa thông báo gửi tới ứng dụng.
+- Tiếp nhận, xem chi tiết và cập nhật trạng thái phản ánh.
+
+### 3.3. Backend (`backend/`)
+
+- Cung cấp REST API cho ứng dụng di động và cổng quản trị.
+- Lưu dữ liệu nghiệp vụ trong MySQL.
+- Đồng bộ một số dữ liệu từ cổng thông tin trường và lưu bản sao trong cơ sở dữ liệu.
+- Phát sự kiện realtime qua Socket.IO cho các thay đổi cần cập nhật nhanh.
+- Cung cấp dịch vụ chatbot, trạng thái hệ thống và tài liệu API Swagger.
+
+## 4. Kiến trúc tổng thể
 
 ```text
-Yêu cầu Điểm / Lịch học / Tin tức từ App
-               │
-               ▼
-   ┌───────────────────────────────┐
-   │ Cache MySQL & RAM             │
-   │ Điểm: 12h | TKB: 24h | News   │
-   └──────────────┬────────────────┘
-                  │
-        Còn hạn?  ├── Có ──► Trả từ MySQL (~1-2ms, 0 req ra ngoài)
-                  │
-                  └── Hết hạn / Force Refresh
-                             │
-                             ▼
-            Queue FIFO (max 3 concurrent, gap 200ms)
-            + In-Flight Deduplication (1 Promise chung)
-                             │
-                             ▼
-            Cào cổng www.ttn.edu.vn
-            (TKB/Điểm PHP & Dual RSS → HTML danh mục cho Tin tức)
-                             │
-                             ▼
-            Lưu MySQL (`smartcampus`) ──► Phản hồi Client
+┌──────────────────────┐       REST / Socket.IO       ┌────────────────────────┐
+│  Ứng dụng sinh viên  │ ◄──────────────────────────► │                        │
+│  Expo / React Native │                               │  Backend API           │
+└──────────────────────┘                               │  Express / Socket.IO   │
+                                                       │                        │
+┌──────────────────────┐       REST / Socket.IO       │  Services và đồng bộ   │
+│  Web Admin           │ ◄──────────────────────────► │  dữ liệu                │
+│  React / Vite        │                               └───────────┬────────────┘
+└──────────────────────┘                                           │
+                                                        ┌───────────┴────────────┐
+                                                        │ MySQL                  │
+                                                        │ Dữ liệu hệ thống/cache │
+                                                        └────────────────────────┘
+                                                           ▲                ▲
+                                                           │                │
+                                                Cổng thông tin trường   Gemini API*
 ```
 
-- **Cron Job (`node-cron`):** Tự động đồng bộ **3 lần/ngày lúc `06:00, 12:00, 18:00` (Asia/Ho_Chi_Minh)** + khởi tạo cache khi start server (`INITIAL_STARTUP_CACHE`).
-- **News & Announcements Fail-safe (`newsService.js`):** Thử RSS không gây lỗi `404` và tự động fallback cào trực tiếp trang danh mục HTML (`svthongbao?limit=20`, `mthongbao/thongbaosv?limit=20`, `mthongbao/tintuc?limit=20`) kèm bóc tách ngày tiếng Việt/slug, ảnh gốc và file đính kèm PDF/DOCX.
-- **Data Pruning:** Tự động dọn lịch chính khóa cũ hơn **45 ngày**, giữ nguyên 100% lịch tùy chỉnh của sinh viên.
+`*` Gemini chỉ được sử dụng khi cấu hình khóa API. Backend còn phụ thuộc vào khả năng truy cập MySQL, SMTP và nguồn nội dung bên ngoài tương ứng với chức năng được sử dụng.
 
----
+### Các lớp chính
 
-## 🛠️ 3. Công nghệ Sử dụng (Tech Stack)
+1. **Giao diện:** Expo Router ở mobile; React và Vite ở admin.
+2. **Tích hợp API:** các service phía client xử lý gọi REST, token, cache cục bộ và kết nối Socket.IO.
+3. **Backend:** Express routes nhận yêu cầu, controller điều phối và service xử lý nghiệp vụ.
+4. **Lưu trữ/tích hợp:** MySQL cho dữ liệu ứng dụng; dịch vụ đồng bộ nội dung trường và dịch vụ Gemini cho các luồng AI đã cấu hình.
 
-| Phân hệ | Công nghệ & Thư viện chủ đạo |
-|:---|:---|
-| **Mobile App (`frontend/`)** | React Native `0.81.5`, React `19.1`, Expo SDK `~54.0.36`, TypeScript `~5.9.2`, Expo Router `~6.0.24`, Reanimated `~4.1`, WebView `13.15` + Leaflet `1.9`, `react-native-android-widget`, `expo-notifications`, `socket.io-client` |
-| **Web Admin (`admin/`)** | React `19.3.1`, Vite `8.4.1`, Tailwind CSS `4.3.5` (`@tailwindcss/vite`), Lucide React `1.86`, Chart.js `4.6`, Leaflet `1.9.4`, Socket.IO Client `4.8.4`, Express `4.21` |
-| **Backend API (`backend/`)** | Node.js `>= 18`, Express `4.21.2`, MySQL2 `3.12.0`, Socket.IO `4.8.4`, Axios `1.7`, Cheerio `1.0`, `node-cron`, `nodemailer`, `bcryptjs`, Gemini REST API (`gemini-2.5-flash` / `gemini-3.5-flash-lite` / `gemini-embedding-001`), Swagger UI (`swagger-ui-express`) |
-| **Database** | MySQL 8.0 InnoDB (**13 bảng**: 12 bảng lõi trong `tables.js` + `campus_knowledge` cho Vector Embeddings) |
-| **Kiểm thử (`tests/`)** | Node.js Test Runner (`tests/run_all.js`), `tests/schedule/` (4 suites) & `tests/apk_fixes/` (15 suites) |
+## 5. Các luồng nghiệp vụ tiêu biểu
 
----
+### 5.1. Tra cứu lịch học và chỉ đường
 
-## 🧪 4. Hệ thống Kiểm thử Tự động
+1. Ứng dụng lấy lịch từ API theo tài khoản hoặc dữ liệu đã lưu.
+2. Home xác định lớp đang diễn ra hoặc lớp sắp tới trong các ngày học.
+3. Khi người dùng chọn chỉ đường, ứng dụng mở bản đồ và định tuyến tới vị trí phù hợp nếu dữ liệu phòng/tòa nhà có thể ánh xạ.
 
-```bash
-# Chạy toàn bộ bộ kiểm thử từ thư mục gốc:
-node tests/run_all.js
+### 5.2. Gửi và xử lý SOS
 
-# Hoặc chạy từng nhóm riêng:
-node tests/schedule/run_all_tests.js
-node tests/apk_fixes/run_apk_tests.js
+1. Sinh viên gửi nội dung sự cố và tọa độ nếu thiết bị cung cấp được vị trí.
+2. Backend lưu cảnh báo và phát sự kiện SOS.
+3. Admin nhận cảnh báo, xem vị trí trên bản đồ và cập nhật trạng thái xử lý.
+4. Ứng dụng nhận sự kiện trạng thái khi còn kết nối realtime.
 
-# Kiểm tra TypeScript Mobile App & build production Web Admin:
-cd frontend && npx tsc --noEmit
-cd admin && npm run build
-```
+### 5.3. Đồng bộ dữ liệu học tập và tin tức
 
-- **`tests/schedule/` (4 bài test):** `test_week_calculation.js`, `test_process_schedule.js`, `test_custom_schedule.js`, `test_fallback_dynamic_weeks.js`.
-- **`tests/apk_fixes/` (15 bài test):** Kiểm tra Zero Mock Data, Chatbot tin tức/dữ liệu app (`test_chatbot_smart_news.js`), Mục tiêu GPA A-full (`test_gpa_goal_simulator.js`), Đồng bộ điểm (`test_grade_sync_consistency.js` — kiểm tra đối chiếu dữ liệu MSSV thực trong DB), So sánh điểm mới/cũ, tính bán kính SOS 50m & SOS Realtime, Online Schedule/Meet, Clean Profile, Chat keyboard layout, Floating ChatBot, Modal thông báo, Redirect `/api-docs`, và kiểm tra React Admin (`test_admin_react_migration.js`, `test_admin_map_menu_cleanup.js`).
+1. Backend đọc dữ liệu từ các nguồn ngoài được cấu hình.
+2. Dữ liệu được chuẩn hóa và lưu vào MySQL/cache.
+3. Client gọi API để hiển thị; chính sách cache giúp hạn chế các lần tải lặp lại.
 
----
+### 5.4. Hỏi đáp với Smart Bot
 
-## 🚀 5. Cài đặt & Khởi chạy nhanh
+1. Client gửi câu hỏi và ngữ cảnh được cho phép.
+2. Backend phân tích yêu cầu, truy xuất ngữ cảnh liên quan và gọi dịch vụ AI nếu cấu hình khả dụng.
+3. Backend trả kết quả để client hiển thị nội dung, câu hỏi gợi ý hoặc hành động liên quan.
 
-### Yêu cầu
-- **Node.js** `>= 18.x`
-- **MySQL Server 8.0** hoặc **XAMPP** chạy cổng `3306`
-- **Expo Go** trên điện thoại (hoặc Android Studio / Trình duyệt Web)
+## 6. Công nghệ sử dụng
 
-### Cách 1: Khởi chạy 1 chạm trên Windows
-Nhấp đúp **`start_all.bat`** (hoặc **`run.bat`**) để mở 3 tab Windows Terminal song song:
-1. **BACKEND (`:5000`)** — `npm run dev`
-2. **ADMIN (`:5001`)** — `npm start`
-3. **FRONTEND EXPO** — `npx expo start --go`
+| Phân hệ | Công nghệ chính |
+|---|---|
+| Mobile | React Native 0.81, Expo SDK 54, TypeScript, Expo Router, AsyncStorage, WebView, Socket.IO Client, Android Widgets |
+| Admin | React 19, Vite 8, Tailwind CSS 4, Chart.js, Leaflet, Socket.IO Client |
+| Backend | Node.js, Express 4, MySQL2, Socket.IO, Axios, Cheerio, node-cron, Nodemailer |
+| Lưu trữ | MySQL/InnoDB, bộ nhớ đệm trong ứng dụng và AsyncStorage phía mobile |
+| AI | Gemini generative model và `gemini-embedding-001` khi có cấu hình khóa API |
+| Tài liệu API | Swagger UI / OpenAPI |
+| Kiểm thử | Các script JavaScript chạy bằng Node.js trong `tests/` |
 
-### Cách 2: Khởi chạy thủ công từng phân hệ
+Phiên bản cụ thể được khai báo trong các `package.json` của từng phân hệ.
 
-1. **Khởi tạo Backend (`:5000`):**
-   ```bash
-   cd backend
-   npm install
-   # Tạo file .env từ .env.example (cấu hình DB_*, JWT_SECRET, GEMINI_API_KEY, SMTP_*)
-   npm run dev
-   ```
-   > Backend tự động tạo database `smartcampus` (nếu có quyền), khởi tạo bảng, nạp tài khoản Admin mặc định (`admin` / `admin123`), 40 địa điểm và 25 tuyến đường nội bộ.
-   > - Swagger UI: `http://localhost:5000/api-docs`
-   > - Health Check: `http://localhost:5000/api/health`
+## 7. Mô hình dữ liệu
 
-2. **Khởi tạo Web Admin (`:5001`):**
-   ```bash
-   cd admin
-   npm install
-   npm run build   # Build bản React Vite ra dist/ (hoặc npm run dev để hot-reload)
-   npm start       # Phục vụ tại http://localhost:5001
-   ```
+Toàn bộ 13 bảng được tạo từ `backend/src/database/tables.js`; `vectorDbService.js` nạp và đồng bộ nội dung vào `campus_knowledge`.
 
-3. **Khởi chạy Mobile App (`frontend/`):**
-   ```bash
-   cd frontend
-   npm install
-   npm run mode:dev   # Khi chạy Expo Go
-   # npm run mode:apk # Khi chuẩn bị build APK / EAS Build
-   npx expo start --go
-   ```
-   > Chi tiết chuyển đổi và build APK xem thêm tại [`HUONG_DAN_UNCOMMENT_KHI_BUILD_APK.md`](HUONG_DAN_UNCOMMENT_KHI_BUILD_APK.md).
+| Bảng | Vai trò |
+|---|---|
+| `users` | Tài khoản sinh viên và quản trị viên. |
+| `map_locations` | Địa điểm, tòa nhà và tọa độ khuôn viên. |
+| `campus_paths` | Các đoạn đường/tọa độ dùng cho mạng lưới đi bộ. |
+| `student_schedules` | Lịch chính khóa và lịch cá nhân. |
+| `student_grades` | Kết quả học phần và thông tin điểm. |
+| `news_cache` | Tin tức và thông báo được lưu đệm. |
+| `feedback` | Phản ánh và trạng thái xử lý. |
+| `sos_alerts` | Cảnh báo SOS và tọa độ liên quan. |
+| `notifications` | Thông báo do hệ thống phát hành. |
+| `password_resets` | Thông tin xác minh và đặt lại mật khẩu. |
+| `registration_otps` | Thông tin xác minh đăng ký. |
+| `activity_logs` | Nhật ký hoạt động API. |
+| `campus_knowledge` | Tài liệu và embedding phục vụ truy xuất tri thức chatbot. |
 
----
+Việc khởi tạo database và seed dữ liệu được thực hiện bởi backend khi khởi động, nếu cấu hình MySQL cho phép. Dữ liệu mẫu và dữ liệu mặc định được khai báo trong `backend/src/database/seedData.js`.
 
-## 📁 6. Cấu trúc Thư mục Dự án
+## 8. Nhóm API
+
+| Prefix | Chức năng chính |
+|---|---|
+| `/api/auth` | Đăng nhập, đăng ký, OTP, hồ sơ và đổi/đặt lại mật khẩu. |
+| `/api/student` | Bảng điểm, thời khóa biểu tùy chỉnh và hồ sơ sinh viên. |
+| `/api/campus` | Bản đồ, tuyến đường, dashboard sinh viên, phản ánh, SOS và cấu hình liên quan. |
+| `/api/general` | Thông báo chung. |
+| `/api/news` | Danh sách, chi tiết bài viết, proxy ảnh và tải tệp đính kèm. |
+| `/api/chat` | Hỏi đáp và câu hỏi gợi ý cho TTN Smart Bot. |
+| `/api/admin` | Dashboard quản trị và CRUD người dùng, thông báo, phản ánh, SOS, địa điểm, tuyến đường. |
+| `/api/health`, `/api/cron` | Kiểm tra dịch vụ, trạng thái đồng bộ và kích hoạt đồng bộ thủ công. |
+
+Tài liệu endpoint được cung cấp tại `/api-docs` khi backend đang chạy.
+
+## 9. Cấu trúc repository
 
 ```text
 LTDDDNT/
-├── start_all.bat                         # Khởi động đồng thời Backend, Admin, Frontend
-├── run.bat                               # Gọi start_all.bat
-├── README.md                             # Tài liệu tổng quan hệ thống
-├── HUONG_DAN_UNCOMMENT_KHI_BUILD_APK.md  # Hướng dẫn bật module native khi build APK
-├── TAI_LIEU_KIEN_TRUC_HE_THONG.md        # Đặc tả kiến trúc hệ thống
-│
-├── admin/                                # Web Admin Portal (React 19 + Vite 8 + Tailwind v4, Port 5001)
-│   ├── src/                              # Mã nguồn React (components, context, features, services, utils)
-│   ├── dist/                             # Bundle production được Vite build
-│   ├── index.html                        # Entry HTML cho Vite
-│   ├── vite.config.mjs                   # Cấu hình Vite & Tailwind CSS v4
-│   ├── server.js                         # Express server phục vụ dist/, /portal và /env.js
-│   ├── .env.example
-│   ├── package.json
-│   └── README.md
-│
-├── backend/                              # Backend API & Realtime Server (Node.js + Express, Port 5000)
-│   ├── src/
-│   │   ├── config/                       # db.js, initDb.js, swagger.js
-│   │   ├── controllers/                  # auth, student, campus, general, news, admin Controllers
-│   │   ├── database/                     # tables.js (12 bảng), seedData.js (40 điểm, 25 đường), seeders.js
-│   │   ├── middlewares/                  # authMiddleware.js (JWT & phân quyền Admin)
-│   │   ├── models/                       # userModel.js
-│   │   ├── routes/                       # auth, student, campus, general, news, chat, admin Routes
-│   │   ├── services/                     # grade, schedule, news, rag, vectorDb, cron, studentSync Services
-│   │   └── server.js                     # Entry point HTTP + Socket.IO + Cron
-│   ├── .env.example
-│   ├── package.json
-│   └── README.md
-│
-├── frontend/                             # Mobile App (Expo SDK 54 + React Native 0.81 + TypeScript)
-│   ├── app/                              # Expo Router (index, _layout, (auth), (main) tabs & sub-screens)
-│   ├── src/                              # components, constants, context, features, services, styles, widgets
-│   ├── scripts/                          # toggle_apk_mode.js (dev / build)
-│   ├── plugins/                          # Native config plugins (withHighRefreshRate)
-│   ├── app.json / eas.json
-│   ├── package.json
-│   └── README.md
-│
-└── tests/                                # Bộ kiểm thử tự động
-    ├── schedule/                         # 4 test kiểm tra lịch học & tuần động
-    ├── apk_fixes/                        # 15 test kiểm tra nghiệp vụ, RAG, GPA, SOS, Admin
-    └── run_all.js                        # Trình chạy toàn bộ test suites
+├── frontend/                 # Ứng dụng Expo / React Native
+│   ├── app/                  # Các route màn hình theo Expo Router
+│   ├── src/features/         # Nghiệp vụ theo tính năng
+│   ├── src/services/         # API, cache, Socket.IO, notification, widget
+│   └── src/widgets/          # Các Android Home Screen Widgets
+├── admin/                    # React Admin Portal
+│   ├── src/features/         # Dashboard, users, locations, notifications, feedback
+│   └── server.js             # Express phục vụ bản build
+├── backend/                  # REST API, realtime và đồng bộ
+│   └── src/
+│       ├── routes/
+│       ├── controllers/
+│       ├── services/
+│       ├── database/
+│       │   ├── schema/     # Định nghĩa 13 bảng theo domain
+│       │   └── migrations/
+│       └── middlewares/
+├── tests/                    # Script kiểm thử theo nhóm
+├── start_all.bat             # Mở các tiến trình phát triển trên Windows
+├── run.bat
+└── MO_TA_CHUC_NANG_TOAN_UNG_DUNG.md
 ```
 
----
+## 10. Cài đặt và chạy local
 
-## 🔌 7. Các Nhóm API Chính (`/api/*`)
+### Yêu cầu
 
-| Nhóm Route | Endpoint tiêu biểu | Chức năng |
-|:---|:---|:---|
-| **System** | `GET /api/health`, `GET /api-docs`, `GET /api/cron/status`, `POST /api/cron/sync` | Kiểm tra hệ thống, Swagger UI & điều khiển Cron |
-| **Auth** | `POST /api/auth/login`, `/register`, `/register-verify`, `/forgot-password`, `/verify-otp`, `/reset-password`, `GET /api/auth/me`, `PUT /api/auth/change-password` | Đăng nhập, đăng ký/quên mật khẩu OTP, đổi mật khẩu |
-| **Student** | `GET/POST /api/student/grades`, `/schedule`, `POST/PUT/DELETE /api/student/schedule/custom`, `GET/PUT /api/student/profile` | Điểm số, TKB (Cache 12h/24h), lịch tự tạo, hồ sơ |
-| **Campus & General** | `GET /api/campus/map`, `/paths`, `/dashboard`, `POST /api/campus/feedback`, `/sos`, `GET/POST/DELETE /api/general/notifications` | Bản đồ 40 địa điểm, 25 tuyến đường, Feedback, SOS Realtime, Thông báo |
-| **News** | `GET /api/news`, `/announcements`, `/tintuc`, `/article-detail`, `/image-proxy`, `/download-attachment` | Tin tức/Thông báo TTN (RSS + HTML fallback), proxy ảnh & tải PDF |
-| **Chatbot** | `POST /api/chat/ask`, `GET /api/chat/suggestions` | TTN Smart Bot RAG + dữ liệu SV + tin tức + địa điểm |
-| **Admin** *(JWT Admin)* | `/api/admin/stats`, `/users`, `/notifications`, `/feedback`, `/sos`, `/locations`, `/paths` | Toàn bộ API quản trị & reset seeders |
+- Node.js phiên bản 18 trở lên.
+- MySQL 8 hoặc phiên bản tương thích với schema.
+- npm.
+- Android Studio/Expo Go nếu chạy trên Android; điện thoại và máy phát triển cần truy cập được backend trong mạng LAN.
 
----
+### 10.1. Backend
 
-## 👥 8. Tác giả & Thành viên Thực hiện
+```powershell
+cd backend
+npm install
+Copy-Item .env.example .env
+# Chỉnh DB_*, JWT_SECRET, SMTP_* và GEMINI_API_KEY theo môi trường
+npm run dev
+```
 
-Dự án học phần **Lập trình ứng dụng đa nền tảng (LTUDDNT)** — Khoa Khoa học Tự nhiên và Công nghệ, Trường **Đại học Tây Nguyên**:
+Backend mặc định chạy ở cổng `5000`. Kiểm tra tại `http://localhost:5000/api/health`; Swagger ở `http://localhost:5000/api-docs`.
 
-| STT | Họ và tên | Mã sinh viên | Vai trò | Email liên hệ |
-|:---:|:---|:---:|:---|:---|
-| 1 | **Nguyễn Huy Hoàng** | **23103023** | **Trưởng nhóm (Team Leader)** | [huyhoangpro187@gmail.com](mailto:huyhoangpro187@gmail.com) |
-| 2 | **Lê Xuân Hoàng** | **23103022** | Thành viên | |
-| 3 | **Nguyễn Thị Mỹ Duyên** | **23103095** | Thành viên | |
-| 4 | **Mai Đàm Thế Kiên** | **23103035** | Thành viên | |
+### 10.2. Admin
 
----
+```powershell
+cd admin
+npm install
+Copy-Item .env.example .env
+# Với npm start, cấu hình API_URL trong admin/.env
+npm run dev
+```
 
-## 📄 9. Giấy phép
+Vite dev mặc định dùng cổng `5001`. Để kiểm tra bản production:
 
-Phân phối theo giấy phép **MIT License**.
+```powershell
+npm run build
+npm start
+```
+
+`npm start` dùng `admin/server.js` và phục vụ bản build; nếu `dist/index.html` chưa tồn tại, server sẽ gọi lệnh build.
+
+### 10.3. Mobile
+
+```powershell
+cd frontend
+npm install
+npm run mode:dev
+npx expo start --go
+```
+
+Trong Expo Go trên điện thoại thật, thiết bị cần cùng mạng với máy chạy backend. API dev trên web dùng `localhost:5000`; thiết bị Expo Go lấy host từ Metro khi có thể và có địa chỉ LAN dự phòng. Địa chỉ production được khai báo trong `frontend/src/services/get_IPv4.ts`.
+
+### 10.4. Khởi chạy đồng thời trên Windows
+
+Sau khi đã cài dependencies, cấu hình `.env` và chạy MySQL, dùng `start_all.bat` để mở backend, admin và Expo trong Windows Terminal. Có thể chạy từng phân hệ riêng để xem log và xử lý lỗi.
+
+## 11. Cấu hình môi trường
+
+Không commit `.env` hoặc khóa dịch vụ vào repository. Các tệp `.env.example` chỉ là mẫu cấu hình.
+
+| Phân hệ | Biến quan trọng |
+|---|---|
+| Backend | `PORT`, `NODE_ENV`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL`, `JWT_SECRET`, `ADMIN_DEFAULT_PASSWORD`, `CORS_ORIGIN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `GEMINI_API_KEY` |
+| Admin | `API_URL` dùng cho Vite/dev server và server production; `VITE_API_URL` cũng được client hỗ trợ làm biến thay thế |
+| Mobile | Cấu hình URL API phát triển/production trong `src/services/get_IPv4.ts` |
+
+## 12. Kiểm thử và kiểm tra chất lượng
+
+Chạy từ thư mục gốc:
+
+```powershell
+node tests/run_all.js
+```
+
+Chạy riêng từng nhóm:
+
+```powershell
+node tests/database/test_schema_helpers.js
+node tests/schedule/run_all_tests.js
+node tests/apk_fixes/run_apk_tests.js
+node tests/map/test_lazy_map_startup.js
+node tests/widgets/test_widget_data.js
+node tests/home/test_home_next_class.js
+```
+
+Kiểm tra mobile và build admin:
+
+```powershell
+cd frontend
+npx tsc --noEmit
+npm run lint
+
+cd ..\admin
+npm run build
+```
+
+Các kiểm thử hiện được tổ chức dưới dạng script Node.js; repository chưa dùng một test runner thống nhất có báo cáo coverage như Jest/Vitest/Detox.
+
+## 13. Giới hạn và lưu ý triển khai
+
+- Lịch, điểm và tin tức phụ thuộc khả năng truy cập, cấu trúc và chính sách của các nguồn dữ liệu bên ngoài; thay đổi ở nguồn có thể yêu cầu cập nhật bộ phân tích.
+- Gửi email OTP cần SMTP hợp lệ. Chức năng sinh câu trả lời AI cần khóa Gemini và có thể bị ảnh hưởng bởi giới hạn/quyền truy cập dịch vụ.
+- Bản đồ và định vị phụ thuộc dữ liệu tọa độ, quyền vị trí và khả năng tải tài nguyên bản đồ.
+- Android Widgets cần môi trường Android/native phù hợp; Expo Go không thay thế đầy đủ kiểm tra trên bản build native.
+- Cần thay đổi các giá trị cấu hình mặc định và giới hạn CORS trước khi triển khai môi trường chia sẻ/production.
+
+## 14. Gợi ý bố cục báo cáo dự án
+
+1. Bối cảnh, vấn đề và lý do chọn đề tài.
+2. Mục tiêu, phạm vi và đối tượng sử dụng.
+3. Khảo sát yêu cầu và mô tả chức năng.
+4. Kiến trúc tổng thể, sơ đồ luồng dữ liệu và công nghệ.
+5. Thiết kế cơ sở dữ liệu và API.
+6. Thiết kế, cài đặt các phân hệ mobile, backend và admin.
+7. Các luồng minh họa: tra cứu lịch/chỉ đường, SOS, phản ánh, chatbot.
+8. Kiểm thử, kết quả, giới hạn và hướng phát triển.
+
+## 15. Tài liệu theo phân hệ
+
+- [Frontend — ứng dụng di động](frontend/README.md)
+- [Backend — API và dịch vụ](backend/README.md)
+- [Admin — cổng quản trị](admin/README.md)
+- [Mô tả chức năng toàn ứng dụng](MO_TA_CHUC_NANG_TOAN_UNG_DUNG.md)
