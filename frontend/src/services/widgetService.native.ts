@@ -13,9 +13,13 @@ const LAST_GPS_KEY = "@last_known_gps";
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
+type WidgetRenderResult =
+  | React.ReactElement
+  | { light: React.ReactElement; dark: React.ReactElement };
+
 let requestWidgetUpdate: ((options: {
   widgetName: string;
-  renderWidget: () => React.ReactElement;
+  renderWidget: () => WidgetRenderResult;
 }) => Promise<void>) | null = null;
 if (!isExpoGo) {
   try {
@@ -165,7 +169,10 @@ export async function saveGradesForWidget(
     if (requestWidgetUpdate) {
       await requestWidgetUpdate({
         widgetName: "GradesWidget",
-        renderWidget: () => React.createElement(GradesWidget, { data: payload }),
+        renderWidget: () => ({
+          light: React.createElement(GradesWidget, { data: payload, theme: "light" }),
+          dark: React.createElement(GradesWidget, { data: payload, theme: "dark" }),
+        }),
       });
     }
   } catch (error) {
@@ -185,7 +192,10 @@ export async function saveScheduleForWidget(todayClasses: unknown[] = []) {
     if (requestWidgetUpdate) {
       await requestWidgetUpdate({
         widgetName: "ScheduleWidget",
-        renderWidget: () => React.createElement(ScheduleWidget, { data: payload }),
+        renderWidget: () => ({
+          light: React.createElement(ScheduleWidget, { data: payload, theme: "light" }),
+          dark: React.createElement(ScheduleWidget, { data: payload, theme: "dark" }),
+        }),
       });
     }
   } catch (error) {
@@ -207,15 +217,24 @@ export async function syncAllWidgets() {
 
     await requestWidgetUpdate({
       widgetName: "GradesWidget",
-      renderWidget: () => React.createElement(GradesWidget, { data: gradesData, isLoggedIn: session.isLoggedIn }),
+      renderWidget: () => ({
+        light: React.createElement(GradesWidget, { data: gradesData, isLoggedIn: session.isLoggedIn, theme: "light" }),
+        dark: React.createElement(GradesWidget, { data: gradesData, isLoggedIn: session.isLoggedIn, theme: "dark" }),
+      }),
     });
     await requestWidgetUpdate({
       widgetName: "ScheduleWidget",
-      renderWidget: () => React.createElement(ScheduleWidget, { data: scheduleData, isLoggedIn: session.isLoggedIn }),
+      renderWidget: () => ({
+        light: React.createElement(ScheduleWidget, { data: scheduleData, isLoggedIn: session.isLoggedIn, theme: "light" }),
+        dark: React.createElement(ScheduleWidget, { data: scheduleData, isLoggedIn: session.isLoggedIn, theme: "dark" }),
+      }),
     });
     await requestWidgetUpdate({
       widgetName: "SosWidget",
-      renderWidget: () => React.createElement(SosWidget, { data: sosData }),
+      renderWidget: () => ({
+        light: React.createElement(SosWidget, { data: sosData, theme: "light" }),
+        dark: React.createElement(SosWidget, { data: sosData, theme: "dark" }),
+      }),
     });
   } catch (error) {
     console.warn("Lỗi đồng bộ widgets:", error);

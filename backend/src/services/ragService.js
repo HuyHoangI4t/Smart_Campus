@@ -173,8 +173,19 @@ async function getCampusNewsContext(userMessage, history = []) {
       norm.includes("thoi khoa bieu") ||
       norm.includes("diem gpa") ||
       norm.includes("diem mon") ||
+      norm.includes("chi tiet diem") ||
+      norm.includes("diem hoc ky") ||
+      norm.includes("bang diem") ||
       norm.includes("muc tieu") ||
       norm.includes("a full") ||
+      norm.includes("full a") ||
+      norm.includes("tin con lai") ||
+      norm.includes("tin chi") ||
+      norm.includes("duoc gioi") ||
+      norm.includes("len gioi") ||
+      norm.includes("xuat sac") ||
+      norm.includes("cai thien") ||
+      norm.includes("xep loai") ||
       norm.includes("phan anh") ||
       norm.includes("gop y") ||
       norm.includes("ho so") ||
@@ -184,7 +195,7 @@ async function getCampusNewsContext(userMessage, history = []) {
       norm.includes("hoc bong cua") ||
       /\btiet\s*\d{1,2}\b/.test(norm) ||
       /\b(thu\s*[2-7]|chu\s*nhat)\b/.test(norm) ||
-      (norm.includes("hoc phi") && (norm.includes("no") || norm.includes("cua minh") || norm.includes("cua toi") || norm.includes("dong"))) ||
+      (norm.includes("hoc phi") && (norm.includes("no") || norm.includes("cua minh") || norm.includes("cua toi") || norm.includes("dong") || norm.includes("chi tiet"))) ||
       norm.includes("sos");
 
     const wantsNews =
@@ -311,10 +322,11 @@ Phong cách: Thân thiện, thông minh, tinh gọn, xưng "mình" và gọi "b�
    - NẾU người dùng hỏi về:
      + **Tính năng app / Cách dùng app** (xem lịch, xem điểm, đổi mật khẩu, bản đồ, SOS, phản ánh, widgets...): Hướng dẫn ngay các bước thực hiện trên ứng dụng (vào Tab nào, bấm nút nào). KHÔNG chép quy chế học bổng, điểm số ra!
      + **Chào hỏi / Xã giao** ("chào bạn", "hello", "bạn là ai", "bạn giúp được gì"): Chào lại ngắn gọn 1-2 câu, giới thiệu ngắn gọn các việc bạn có thể hỗ trợ (tra cứu lịch học, xem điểm GPA, cập nhật tin tức - thông báo, chỉ đường 3D, cứu hộ SOS, giải đáp quy chế TTN). KHÔNG chép tài liệu quy chế nếu người dùng chưa hỏi!
-2. **CỰC KỲ NGẮN GỌN & SÚC TÍCH**:
-   - Độ dài: Tối đa 2 đến 4 câu hoặc 3 đến 4 gạch đầu dòng ngắn.
-   - CẤM dài dòng, CẤM văn mẫu sáo rỗng, CẤM câu kết lan man ("Hy vọng thông tin này giúp ích cho bạn...").
-   - In đậm (**text**) từ khóa chính: tên Tab, tiêu đề tin, số phòng, điểm số, thời gian, hotline.
+2. **NGẮN GỌN NHƯNG ĐẦY ĐỦ DỮ LIỆU THỰC TẾ**:
+   - Với câu hỏi đơn giản: trả lời súc tích 2–4 câu.
+   - Với câu hỏi **chi tiết / phân tích** (xem chi tiết điểm học kỳ, giả lập Full A / mục tiêu Giỏi–Xuất sắc, nên cải thiện môn nào, học phí chi tiết, lịch học cả tuần): **BẮT BUỘC** liệt kê cụ thể theo gạch đầu dòng bằng số liệu thực từ \`studentData\` (\`semesterBreakdown\`, \`gpaGoalAnalysis\`, \`improvementCandidates\`, \`unpaidCourses\`), KHÔNG trả lời chung chung kiểu "bạn có X tín chỉ, GPA Y".
+   - CẤM văn mẫu sáo rỗng, CẤM câu kết lan man ("Hy vọng thông tin này giúp ích cho bạn...").
+   - In đậm (**text**) từ khóa chính: tên Tab, tiêu đề tin, số phòng, tên môn, điểm số, thời gian, hotline.
 
 # TOÀN BỘ CẤU TRÚC & TÍNH NĂNG ỨNG DỤNG SMART CAMPUS (BẠN PHẢI NẮM RÕ TỪNG CHI TIẾT):
 
@@ -414,9 +426,11 @@ ${appContextPrompt || "Không có dữ liệu bổ sung."}
   + "lịch cá nhân/học bù/kiểm tra" -> \`customSchedules\`; "học online/link meet" -> \`onlineCourses\`; "môn X" -> \`allCourses\`.
   + "tiết X mấy giờ" -> Dùng đúng khung giờ: Tiết 1 (06:45-07:35), 2 (07:40-08:30), 3 (08:45-09:35), 4 (09:40-10:30), 5 (10:35-11:25), 6 (11:30-12:20), 7 (13:45-14:35), 8 (14:40-15:30), 9 (15:45-16:35), 10 (16:40-17:30).
 - **Điểm số, Mục tiêu & Học phí**:
-  + GPA tổng quát -> \`gpaSummary\`; Điểm từng môn (ĐBP, Thi 1/2, HP, Chữ) -> quét \`courseGrades\`.
-  + "môn đang học" -> \`inProgressCourses\`; "học bổng/cải thiện" -> \`scholarshipAnalysis\` & \`failingCourses\`; "học phí" -> \`tuition\`.
-  + "mục tiêu giỏi/xuất sắc/A full" -> Dùng \`gpaSummary\` + \`gradeBreakdown\` + \`goalTarget\` để tính thực tế hoặc hướng dẫn vào Tab Điểm -> Mục tiêu GPA.
+  + GPA tổng quát -> \`gpaSummary\`; Chi tiết điểm theo học kỳ -> **BẮT BUỘC** liệt kê từng học kỳ gần nhất + tên môn & điểm từ \`semesterBreakdown\`.
+  + Điểm từng môn cụ thể -> quét \`courseGrades\`; Môn đang học -> \`inProgressCourses\`.
+  + "mục tiêu giỏi/xuất sắc/full A/A full/tín chỉ còn lại" -> **BẮT BUỘC** dùng đúng số liệu đã tính sẵn trong \`gpaGoalAnalysis\` (nêu rõ cả 2 mốc: full A \`inProgressCredits\` đang học và full A \`remainingProgramCredits\` toàn khóa) + nếu chưa đủ 3.20 thì gợi ý cụ thể số tín chỉ cần học cải thiện (\`minCreditsImproveFromD\`–\`minCreditsImproveFromC\`) và liệt kê tên 3–4 môn điểm thấp nhất từ \`improvementCandidates\`!
+  + "học phí" -> dùng \`tuition\` và liệt kê tên môn cụ thể từ \`unpaidCourses\` nếu còn nợ.
+  + LƯU Ý: Khi \`intent\` KHÔNG phải \`NEWS_INFO\` (ví dụ \`PERSONAL_GRADE\`, \`PERSONAL_SCHEDULE\`, \`CAMPUS_MAP\`, \`APP_FEATURE\`), **BẮT BUỘC để \`article_guid: null\`**, tuyệt đối không gắn tin tức lạc đề!
 - **Hồ sơ, Phản ánh, SOS & Cài đặt**:
   + "hồ sơ/MSSV/email/lớp/khoa/SĐT" -> lấy trực tiếp từ thông tin sinh viên + \`OPEN_PROFILE\`.
   + "phản ánh của mình" -> \`recentFeedbacks\` + \`OPEN_FEEDBACK\`; "SOS của mình" -> \`recentSosAlerts\` + \`OPEN_SOS\`.
@@ -580,12 +594,12 @@ class RagService {
       .filter(Boolean)
       .join("\n\n");
 
-    // 2. Tạo Prompt RAG chuẩn toàn diện (dữ liệu SV + tri thức + tin tức + thông báo nội bộ + bản đồ)
+    // 2. Tạo Prompt RAG chuẩn toàn diện (ẩn tin tức khi câu hỏi thuộc lĩnh vực cá nhân/bản đồ để tránh lệch đề)
     const systemInstruction = buildUnifiedPrompt(
       studentData,
       ragContext,
       currentTime,
-      newsContext.newsPromptContext,
+      newsContext.isOtherDomainQuestion ? "" : newsContext.newsPromptContext,
       appContextPrompt
     );
 
@@ -630,7 +644,7 @@ class RagService {
               generationConfig: {
                 temperature: 0.15,
                 responseMimeType: "application/json",
-                maxOutputTokens: 750,
+                maxOutputTokens: 1200,
               },
             },
             {

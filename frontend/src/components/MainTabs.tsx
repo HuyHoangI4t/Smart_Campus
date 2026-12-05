@@ -1,6 +1,6 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { View, Text, TouchableOpacity, Animated, StyleSheet, Platform } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { View, Text, TouchableOpacity, Animated, StyleSheet, Platform, ViewStyle } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
@@ -141,7 +141,7 @@ export function useTabBarScrollHandler() {
 }
 
 export function CustomBottomNav(props: CustomBottomNavProps) {
-  const { isDark } = useTheme();
+  const { isDark, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomPadding = Math.max(insets.bottom, 16);
   const hideDistance = 160 + insets.bottom;
@@ -320,23 +320,50 @@ export function CustomBottomNav(props: CustomBottomNavProps) {
           },
         ]}
       >
-        {/* Lớp hiệu ứng Blur Kính Mờ Frosted Glass */}
-        <View style={[StyleSheet.absoluteFill, { borderRadius: 44, overflow: 'hidden' }]}>
-          <BlurView
-            intensity={Platform.OS === 'ios' ? 85 : 95}
-            tint={isDark ? 'dark' : 'light'}
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(15, 23, 42, 0.68)'
-                  : 'rgba(255, 255, 255, 0.70)',
-              },
-            ]}
+        {/* Lớp Kính Lỏng Liquid Glass (iOS 26/27+ style) */}
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              borderRadius: 44,
+              overflow: 'hidden',
+              backgroundColor: isDark
+                ? 'rgba(15, 23, 42, 0.58)'
+                : 'rgba(255, 255, 255, 0.60)',
+            },
+            Platform.OS === 'web'
+              ? ({
+                  backdropFilter: 'blur(26px) saturate(220%) brightness(1.05)',
+                  WebkitBackdropFilter: 'blur(26px) saturate(220%) brightness(1.05)',
+                } as ViewStyle)
+              : undefined,
+          ]}
+        >
+          <LinearGradient
+            colors={
+              isDark
+                ? ['rgba(255, 255, 255, 0.22)', 'rgba(255, 255, 255, 0.04)', 'rgba(96, 165, 250, 0.12)']
+                : ['rgba(255, 255, 255, 0.85)', 'rgba(255, 255, 255, 0.20)', 'rgba(191, 219, 254, 0.24)']
+            }
+            locations={[0, 0.5, 1]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            colors={
+              isDark
+                ? ['rgba(255, 255, 255, 0.26)', 'rgba(255, 255, 255, 0)']
+                : ['rgba(255, 255, 255, 0.92)', 'rgba(255, 255, 255, 0)']
+            }
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 16 }}
           />
         </View>
 
-        {/* Chỉ báo lướt chuyển tab mượt mà (Sliding pill active indicator) */}
+        {/* Viên nang kính lỏng lướt chuyển tab (Liquid Glass Active Capsule nổi bật rõ tab đang chọn) */}
         {tabWidth > 0 && (
           <Animated.View
             pointerEvents="none"
@@ -345,8 +372,12 @@ export function CustomBottomNav(props: CustomBottomNavProps) {
               {
                 width: tabWidth,
                 transform: [{ translateX: indicatorTranslateX }],
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(0, 0, 0, 0.08)',
-                borderColor: isDark ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.95)',
+                backgroundColor: isDark ? `${colors.primary}42` : `${colors.primary}22`,
+                borderColor: isDark ? `${colors.primary}99` : `${colors.primary}55`,
+                shadowColor: colors.primary,
+                shadowOffset: { width: 0, height: 3 },
+                shadowOpacity: isDark ? 0.45 : 0.22,
+                shadowRadius: 8,
               },
             ]}
           />
@@ -354,6 +385,8 @@ export function CustomBottomNav(props: CustomBottomNavProps) {
 
         {currentTabs.map((item, index) => {
           const isSelected = index === activeIndex;
+          const activeColor = isDark ? '#FFFFFF' : colors.primary;
+          const inactiveColor = isDark ? 'rgba(255, 255, 255, 0.50)' : '#64748B';
 
           return (
             <TouchableOpacity
@@ -364,21 +397,15 @@ export function CustomBottomNav(props: CustomBottomNavProps) {
             >
               <Feather
                 name={item.icon}
-                size={22}
-                color={
-                  isSelected
-                    ? (isDark ? '#FFFFFF' : '#0F172A')
-                    : (isDark ? 'rgba(255, 255, 255, 0.5)' : '#64748B')
-                }
+                size={isSelected ? 23 : 21}
+                color={isSelected ? activeColor : inactiveColor}
               />
               <Text
                 style={[
                   styles.tabLabel,
                   {
-                    color: isSelected
-                      ? (isDark ? '#FFFFFF' : '#0F172A')
-                      : (isDark ? 'rgba(255, 255, 255, 0.55)' : '#64748B'),
-                    fontWeight: isSelected ? '700' : '600',
+                    color: isSelected ? activeColor : inactiveColor,
+                    fontWeight: isSelected ? '800' : '600',
                   },
                 ]}
                 numberOfLines={1}
@@ -387,6 +414,17 @@ export function CustomBottomNav(props: CustomBottomNavProps) {
               >
                 {item.label}
               </Text>
+              {isSelected ? (
+                <View
+                  style={{
+                    width: 16,
+                    height: 3,
+                    borderRadius: 2,
+                    marginTop: 2,
+                    backgroundColor: isDark ? '#93C5FD' : colors.primary,
+                  }}
+                />
+              ) : null}
             </TouchableOpacity>
           );
         })}

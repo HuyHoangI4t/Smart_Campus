@@ -248,7 +248,25 @@ function generateFallbackJSON(query, vectorMatches, studentData, newsContext = n
     }
 
     // 8. Hỏi về Tin tức, Thông báo trường hoặc từ khóa khớp mạnh bài viết mới nhất
+    const isPersonalAcademicQuery =
+      normQ.includes("full a") ||
+      normQ.includes("a full") ||
+      normQ.includes("tin con lai") ||
+      normQ.includes("tin chi") ||
+      normQ.includes("duoc gioi") ||
+      normQ.includes("len gioi") ||
+      normQ.includes("xuat sac") ||
+      normQ.includes("chi tiet diem") ||
+      normQ.includes("diem hoc ky") ||
+      normQ.includes("bang diem") ||
+      normQ.includes("diem gpa") ||
+      normQ.includes("muc tieu") ||
+      normQ.includes("hoc phi") ||
+      normQ.includes("lich hoc") ||
+      normQ.includes("thoi khoa bieu");
+
     if (
+      !isPersonalAcademicQuery &&
       (newsContext?.isNewsQuery || (!newsContext?.isOtherDomainQuestion && (newsContext?.bestKeywordScore || 0) >= 20)) &&
       newsContext?.featuredArticle
     ) {
@@ -521,13 +539,88 @@ function generateFallbackJSON(query, vectorMatches, studentData, newsContext = n
 
     // 10.16. Hỏi tình trạng Học phí / Môn đang học / Môn cao nhất - thấp nhất
     if (normQ.includes("hoc phi") && (isPersonal || normQ.includes("no") || normQ.includes("dong"))) {
+      const unpaid = studentData?.unpaidCourses || [];
+      const unpaidDetail =
+        unpaid.length > 0
+          ? `\nCác học phần chưa hoàn thành:\n${unpaid
+              .slice(0, 5)
+              .map((u) => `- **${u.course}**${u.semester ? ` (${u.semester})` : ""}: ${u.status}`)
+              .join("\n")}`
+          : "";
       return {
         intent: "PERSONAL_GRADE",
         reply: studentData?.mssv
-          ? `💳 **Tình trạng học phí (${studentData.ho_ten || studentData.mssv}):** **${studentData.tuition || "Đã hoàn thành học phí"}**. Bạn có thể kiểm tra chi tiết từng môn tại tab **Điểm**.`
+          ? `💳 **Tình trạng học phí (${studentData.ho_ten || studentData.mssv}):** **${studentData.tuition || "Đã hoàn thành học phí"}**.${unpaidDetail}`
           : "Vui lòng **đăng nhập** và mở tab **Điểm** để kiểm tra tình trạng đóng học phí của bạn nhé!",
         action: { type: "OPEN_GRADES", target_id: null },
-        suggested_questions: ["Điểm GPA của mình thế nào", "Mục tiêu Giỏi A full đạt không?"],
+        suggested_questions: ["Xem chi tiết điểm học kỳ", "Mục tiêu Giỏi A full đạt không?"],
+      };
+    }
+
+    // 10.17. Hỏi giả lập mục tiêu GPA / Full A các tín chỉ còn lại có được Giỏi / Xuất sắc không
+    if (
+      (normQ.includes("full a") ||
+        normQ.includes("a full") ||
+        normQ.includes("tin con lai") ||
+        normQ.includes("tin chi con lai") ||
+        normQ.includes("duoc gioi") ||
+        normQ.includes("len gioi") ||
+        normQ.includes("duoc xuat sac") ||
+        normQ.includes("muc tieu gpa")) &&
+      studentData?.gpaGoalAnalysis
+    ) {
+      const g = studentData.gpaGoalAnalysis;
+      const cands = (studentData.improvementCandidates || []).slice(0, 4);
+      const lines = [
+        `🎯 **Phân tích mục tiêu GPA (${studentData.ho_ten || studentData.mssv}):**`,
+        `- Hiện tại: **${Number(g.currentGpa4).toFixed(2)}/4.0** (**${g.accumulatedCredits} TC** tích lũy, **${g.inProgressCredits} TC** đang học).`,
+        `- Nếu **Full A ${g.inProgressCredits} TC đang học kỳ này**: GPA tăng lên khoảng **${Number(g.fullAInProgressGpa4).toFixed(2)}/4.0**.`,
+        `- Nếu **Full A toàn bộ ~${g.remainingProgramCredits} TC còn lại** (CTĐT ${g.programTotalCredits} TC): GPA tối đa đạt **${Number(g.fullARemainingProgramGpa4).toFixed(2)}/4.0** → ${
+          g.canReachGoodWithNewOnly
+            ? "**Đạt mức Giỏi (≥ 3.20)!**"
+            : "**Chưa đủ mức Giỏi (3.20)** nếu chỉ học môn mới."
+        }`,
+      ];
+      if (!g.canReachGoodWithNewOnly) {
+        lines.push(
+          `- 💡 **Cách để lên Giỏi (3.20):** Cần học cải thiện thêm khoảng **${g.minCreditsImproveFromD}–${g.minCreditsImproveFromC} TC** môn điểm thấp (F/D/C) lên **A**.`
+        );
+        if (cands.length > 0) {
+          lines.push(
+            `- 📌 **Ưu tiên cải thiện trước:** ${cands.map((c) => `**${c.course}** (${c.letter}, ${c.credits} TC)`).join("; ")}.`
+          );
+        }
+      }
+      return {
+        intent: "PERSONAL_GRADE",
+        reply: lines.join("\n"),
+        action: { type: "OPEN_GRADES", target_id: null },
+        suggested_questions: ["Xem chi tiết điểm học kỳ", "Môn điểm thấp nhất của mình"],
+      };
+    }
+
+    // 10.18. Hỏi chi tiết điểm theo từng học kỳ
+    if (
+      (normQ.includes("chi tiet diem") || normQ.includes("diem hoc ky") || normQ.includes("bang diem chi tiet")) &&
+      Array.isArray(studentData?.semesterBreakdown) &&
+      studentData.semesterBreakdown.length > 0
+    ) {
+      const topSems = studentData.semesterBreakdown.slice(0, 3);
+      const semLines = topSems.map((s) => {
+        const courseSummary = s.courses
+          .slice(0, 5)
+          .map((c) => `${c.course} (**${c.letter}**${c.score10 !== null && c.score10 !== undefined ? ` - ${c.score10}` : ""})`)
+          .join(", ");
+        const extra = s.courses.length > 5 ? ` (+${s.courses.length - 5} môn)` : "";
+        return `- **${s.semester}**${s.semesterGpa4 !== null ? ` (GPA kỳ: **${s.semesterGpa4}**)` : ""}: ${courseSummary}${extra}`;
+      });
+      return {
+        intent: "PERSONAL_GRADE",
+        reply:
+          `📋 **Chi tiết điểm các học kỳ gần nhất (GPA tổng: ${studentData.gpaSummary?.gpa4 ?? "--"}/4.0 • ${studentData.gpaSummary?.totalCredits ?? 0} TC):**\n` +
+          semLines.join("\n"),
+        action: { type: "OPEN_GRADES", target_id: null },
+        suggested_questions: ["Full A có được Giỏi không?", "Xem học phí chi tiết"],
       };
     }
 
@@ -801,6 +894,22 @@ function generateFallbackJSON(query, vectorMatches, studentData, newsContext = n
 
 function resolveArticleForReply(parsed, newsContext) {
     if (!newsContext || !Array.isArray(newsContext.allArticles) || newsContext.allArticles.length === 0) {
+      return null;
+    }
+
+    // Chặn tuyệt đối việc gắn thẻ Tin tức lạc đề vào các câu trả lời cá nhân / bản đồ / tính năng app
+    const nonNewsIntents = new Set([
+      "PERSONAL_GRADE",
+      "PERSONAL_SCHEDULE",
+      "CAMPUS_MAP",
+      "APP_FEATURE",
+      "CHITCHAT",
+    ]);
+    if (
+      parsed?.intent &&
+      nonNewsIntents.has(parsed.intent) &&
+      parsed?.action?.type !== "OPEN_NEWS"
+    ) {
       return null;
     }
 

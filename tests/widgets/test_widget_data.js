@@ -19,6 +19,8 @@ const {
   getGradesWidgetDisplay,
   isGpsReadyLocation,
   getSosWidgetStatus,
+  extractTodayClassesFromApiResponse,
+  buildGradesWidgetDataFromApi,
 } = moduleExports;
 
 const classes = [
@@ -64,4 +66,87 @@ const now = Date.now();
 assert.strictEqual(isGpsReadyLocation({ latitude: 1, longitude: 2, capturedAt: now }, now), true);
 assert.strictEqual(isGpsReadyLocation({ latitude: 1, longitude: 2 }, now), false);
 
-console.log("✅ Widget data: lịch hiện tại/sắp tới/hết tiết, điểm và SOS fallback đều đạt.");
+// Kiểm tra cấu hình 1x1 cho SosWidget, chế độ Sáng/Tối hệ thống và khoảng đệm chống đè cạnh
+const appJson = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, "../../frontend/app.json"), "utf8")
+);
+const widgetPlugin = appJson.expo.plugins.find(
+  (p) => Array.isArray(p) && p[0] === "react-native-android-widget"
+);
+assert.ok(widgetPlugin, "Phải có plugin react-native-android-widget trong app.json");
+const sosWidgetConfig = widgetPlugin[1].widgets.find((w) => w.name === "SosWidget");
+assert.strictEqual(sosWidgetConfig.targetCellWidth, 1);
+assert.strictEqual(sosWidgetConfig.targetCellHeight, 1);
+assert.strictEqual(sosWidgetConfig.minWidth, "40dp");
+assert.strictEqual(sosWidgetConfig.minHeight, "40dp");
+
+// Kiểm tra tự động đồng bộ nền mỗi 30 phút (1800000ms) cho cả 3 widget
+for (const widgetCfg of widgetPlugin[1].widgets) {
+  assert.strictEqual(
+    widgetCfg.updatePeriodMillis,
+    1800000,
+    `${widgetCfg.name} phải đặt updatePeriodMillis = 1800000 (30 phút)`
+  );
+}
+
+// Kiểm tra hàm bóc tách lịch hôm nay & điểm từ API cho headless background sync
+const mockScheduleApi = {
+  success: true,
+  availableWeeks: [
+    {
+      isCurrent: true,
+      schedules: [
+        { day: "Thứ 2 (18/05/2026)", classes: [{ subject: "Lập trình di động", room: "9.2.04", time: "Tiết 1-4" }] },
+        { day: "Thứ 3 (19/05/2026)", classes: [{ subject: "Mạng máy tính", room: "7.1.02", time: "Tiết 7-10" }] },
+      ],
+    },
+  ],
+};
+const mondayClasses = extractTodayClassesFromApiResponse(mockScheduleApi, new Date(2026, 4, 18, 8, 0));
+assert.strictEqual(mondayClasses.length, 1);
+assert.strictEqual(mondayClasses[0].subject, "Lập trình di động");
+
+const parsedApiGrades = buildGradesWidgetDataFromApi(
+  {
+    success: true,
+    mssv: "23103023",
+    ho_ten: "Nguyễn Văn A",
+    summary: { gpa4: "3.45", gpa10: "8.40", totalCredits: 82 },
+    grades: [
+      { ten_hp: "Lập trình di động", diem_chu: "A" },
+      { ten_hp: "Đồ án", diem_chu: "X" },
+    ],
+  },
+  { name: "Fallback", mssv: "23103023" }
+);
+assert.strictEqual(parsedApiGrades.gpa4, "3.45");
+assert.strictEqual(parsedApiGrades.totalCredits, 82);
+assert.strictEqual(parsedApiGrades.recentCourse, "Lập trình di động");
+assert.strictEqual(parsedApiGrades.recentGrade, "A");
+assert.strictEqual(buildGradesWidgetDataFromApi({ success: true, isGuest: true }), null);
+
+for (const file of ["GradesWidget.tsx", "ScheduleWidget.tsx", "SosWidget.tsx"]) {
+  const widgetSrc = fs.readFileSync(
+    path.resolve(__dirname, "../../frontend/src/widgets", file),
+    "utf8"
+  );
+  assert.ok(widgetSrc.includes("WIDGET_OUTER_GUTTER"), `${file} phải có khoảng đệm ngoài chống đè cạnh`);
+  assert.ok(widgetSrc.includes("getWidgetPalette"), `${file} phải hỗ trợ bảng màu Sáng/Tối hệ thống`);
+}
+
+const taskHandlerSrc = fs.readFileSync(
+  path.resolve(__dirname, "../../frontend/src/widgets/widgetTaskHandler.tsx"),
+  "utf8"
+);
+assert.ok(taskHandlerSrc.includes('theme="light"') && taskHandlerSrc.includes('theme="dark"'));
+assert.ok(taskHandlerSrc.includes("REFRESH_WIDGET"), "widgetTaskHandler phải hỗ trợ làm mới nhanh REFRESH_WIDGET");
+assert.ok(taskHandlerSrc.includes("refreshScheduleInBackground"), "widgetTaskHandler phải tự đồng bộ lịch nền");
+assert.ok(taskHandlerSrc.includes("refreshGradesInBackground"), "widgetTaskHandler phải tự đồng bộ điểm nền");
+
+const widgetServiceSrc = fs.readFileSync(
+  path.resolve(__dirname, "../../frontend/src/services/widgetService.native.ts"),
+  "utf8"
+);
+assert.ok(widgetServiceSrc.includes('theme: "light"') && widgetServiceSrc.includes('theme: "dark"'));
+
+console.log("✅ Widget data: lịch hiện tại/sắp tới/hết tiết, điểm, SOS 1x1, Light/Dark & khoảng đệm đều đạt.");

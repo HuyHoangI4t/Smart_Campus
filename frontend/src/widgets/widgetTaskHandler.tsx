@@ -2,10 +2,15 @@
 import React from "react";
 import type { WidgetTaskHandlerProps } from "react-native-android-widget";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Location from "expo-location";
+import { getApiBaseUrl } from "../services/get_IPv4";
 import { GradesWidget } from "./GradesWidget";
 import { ScheduleWidget } from "./ScheduleWidget";
 import { SosWidget } from "./SosWidget";
 import {
+  buildGradesWidgetDataFromApi,
+  buildScheduleWidgetData,
+  extractTodayClassesFromApiResponse,
   GradesWidgetData,
   isGpsReadyLocation,
   ScheduleWidgetData,
@@ -16,8 +21,11 @@ const STORAGE_KEYS = {
   grades: "@widget_grades_data",
   schedule: "@widget_schedule_data",
   user: "@auth_user",
+  token: "@auth_token",
   gps: "@last_known_gps",
 };
+
+const BG_FETCH_TIMEOUT_MS = 10000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -42,10 +50,15 @@ function parseJson(raw: string | null, label: string): unknown {
   }
 }
 
-function hasAuthenticatedUser(value: unknown): boolean {
-  if (!isRecord(value)) return false;
+function readUserSession(value: unknown): { isLoggedIn: boolean; mssv: string; name: string } {
+  if (!isRecord(value)) return { isLoggedIn: false, mssv: "", name: "" };
   const mssv = String(value.mssv || value.masv || "").trim();
-  return Boolean(mssv && mssv !== "guest" && !mssv.includes("@"));
+  const isLoggedIn = Boolean(mssv && mssv !== "guest" && !mssv.includes("@"));
+  return {
+    isLoggedIn,
+    mssv,
+    name: String(value.ho_ten || value.fullName || "").trim(),
+  };
 }
 
 function parseGrades(value: unknown): GradesWidgetData | null {
@@ -87,41 +100,171 @@ function parseSchedule(value: unknown): ScheduleWidgetData | null {
   };
 }
 
-function parseGps(value: unknown): boolean {
-  return isGpsReadyLocation(value);
+async function fetchJsonInBackground(path: string, mssv: string, token: string | null): Promise<unknown | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), BG_FETCH_TIMEOUT_MS);
+  try {
+    const baseUrl = getApiBaseUrl();
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      "x-mssv": mssv,
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: "GET",
+      headers,
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function refreshGradesInBackground(
+  session: { mssv: string; name: string },
+  token: string | null
+): Promise<GradesWidgetData | null> {
+  const apiPayload = await fetchJsonInBackground(
+    `/student/grades/${encodeURIComponent(session.mssv)}`,
+    session.mssv,
+    token
+  );
+  const fresh = buildGradesWidgetDataFromApi(apiPayload, session);
+  if (fresh) {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.grades, JSON.stringify(fresh));
+    } catch {}
+  }
+  return fresh;
+}
+
+async function refreshScheduleInBackground(
+  session: { mssv: string },
+  token: string | null
+): Promise<ScheduleWidgetData | null> {
+  const apiPayload = await fetchJsonInBackground(
+    `/student/schedule/${encodeURIComponent(session.mssv)}`,
+    session.mssv,
+    token
+  );
+  if (!isRecord(apiPayload) || apiPayload.success === false || apiPayload.isGuest === true) {
+    return null;
+  }
+  const todayClasses = extractTodayClassesFromApiResponse(apiPayload, new Date());
+  const fresh: ScheduleWidgetData = {
+    ...buildScheduleWidgetData(todayClasses, new Date()),
+    isLoggedIn: true,
+  };
+  try {
+    await AsyncStorage.setItem(STORAGE_KEYS.schedule, JSON.stringify(fresh));
+  } catch {}
+  return fresh;
+}
+
+async function refreshGpsInBackground(cachedGpsReady: boolean): Promise<boolean> {
+  if (cachedGpsReady) return true;
+  try {
+    const perm = await Location.getForegroundPermissionsAsync();
+    if (perm.status !== "granted") return false;
+    const lastPos = await Location.getLastKnownPositionAsync({ maxAge: 5 * 60 * 1000 });
+    if (lastPos?.coords) {
+      const payload = {
+        latitude: lastPos.coords.latitude,
+        longitude: lastPos.coords.longitude,
+        capturedAt: Date.now(),
+      };
+      await AsyncStorage.setItem(STORAGE_KEYS.gps, JSON.stringify(payload));
+      return true;
+    }
+  } catch {}
+  return false;
 }
 
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
-  const { widgetInfo, renderWidget, widgetAction } = props;
+  const { widgetInfo, renderWidget, widgetAction, clickAction } = props;
   if (widgetAction === "WIDGET_DELETED") return;
 
+  const shouldLiveSync =
+    widgetAction === "WIDGET_UPDATE" ||
+    widgetAction === "WIDGET_ADDED" ||
+    (widgetAction === "WIDGET_CLICK" && clickAction === "REFRESH_WIDGET");
+
   try {
-    const [rawUser, rawGps] = await Promise.all([
+    const [rawUser, rawToken, rawGps] = await Promise.all([
       readStorage(STORAGE_KEYS.user),
+      readStorage(STORAGE_KEYS.token),
       readStorage(STORAGE_KEYS.gps),
     ]);
-    const isLoggedIn = hasAuthenticatedUser(parseJson(rawUser, "phiên người dùng"));
-    const sosData: SosWidgetData = {
-      isLoggedIn,
-      gpsReady: parseGps(parseJson(rawGps, "tọa độ GPS")),
-    };
+    const session = readUserSession(parseJson(rawUser, "phiên người dùng"));
+    const cachedGpsReady = isGpsReadyLocation(parseJson(rawGps, "tọa độ GPS"));
 
     switch (widgetInfo.widgetName) {
       case "GradesWidget": {
         const rawData = await readStorage(STORAGE_KEYS.grades);
-        const data = isLoggedIn ? parseGrades(parseJson(rawData, "điểm số")) : null;
-        renderWidget(<GradesWidget data={data} isLoggedIn={isLoggedIn} />);
+        const cachedData = session.isLoggedIn ? parseGrades(parseJson(rawData, "điểm số")) : null;
+        renderWidget({
+          light: <GradesWidget data={cachedData} isLoggedIn={session.isLoggedIn} theme="light" />,
+          dark: <GradesWidget data={cachedData} isLoggedIn={session.isLoggedIn} theme="dark" />,
+        });
+
+        if (shouldLiveSync && session.isLoggedIn) {
+          const freshData = await refreshGradesInBackground(session, rawToken);
+          if (freshData) {
+            renderWidget({
+              light: <GradesWidget data={freshData} isLoggedIn={true} theme="light" />,
+              dark: <GradesWidget data={freshData} isLoggedIn={true} theme="dark" />,
+            });
+          }
+        }
         break;
       }
       case "ScheduleWidget": {
         const rawData = await readStorage(STORAGE_KEYS.schedule);
-        const data = isLoggedIn ? parseSchedule(parseJson(rawData, "lịch học")) : null;
-        renderWidget(<ScheduleWidget data={data} isLoggedIn={isLoggedIn} />);
+        const cachedData = session.isLoggedIn ? parseSchedule(parseJson(rawData, "lịch học")) : null;
+        renderWidget({
+          light: <ScheduleWidget data={cachedData} isLoggedIn={session.isLoggedIn} theme="light" />,
+          dark: <ScheduleWidget data={cachedData} isLoggedIn={session.isLoggedIn} theme="dark" />,
+        });
+
+        if (shouldLiveSync && session.isLoggedIn) {
+          const freshData = await refreshScheduleInBackground(session, rawToken);
+          if (freshData) {
+            renderWidget({
+              light: <ScheduleWidget data={freshData} isLoggedIn={true} theme="light" />,
+              dark: <ScheduleWidget data={freshData} isLoggedIn={true} theme="dark" />,
+            });
+          }
+        }
         break;
       }
-      case "SosWidget":
-        renderWidget(<SosWidget data={sosData} />);
+      case "SosWidget": {
+        const initialSos: SosWidgetData = {
+          isLoggedIn: session.isLoggedIn,
+          gpsReady: cachedGpsReady,
+        };
+        renderWidget({
+          light: <SosWidget data={initialSos} theme="light" />,
+          dark: <SosWidget data={initialSos} theme="dark" />,
+        });
+
+        if (shouldLiveSync && !cachedGpsReady) {
+          const gpsReady = await refreshGpsInBackground(cachedGpsReady);
+          if (gpsReady) {
+            const updatedSos: SosWidgetData = { isLoggedIn: session.isLoggedIn, gpsReady: true };
+            renderWidget({
+              light: <SosWidget data={updatedSos} theme="light" />,
+              dark: <SosWidget data={updatedSos} theme="dark" />,
+            });
+          }
+        }
         break;
+      }
       default:
         break;
     }

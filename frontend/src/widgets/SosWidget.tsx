@@ -1,64 +1,94 @@
 "use no memo";
 import React from "react";
 import { FlexWidget, TextWidget } from "react-native-android-widget";
-import { getSosWidgetStatus, SosWidgetData } from "./widgetData";
+import { SosWidgetData } from "./widgetData";
+import { getWidgetPalette, WIDGET_OUTER_GUTTER, WidgetThemeMode } from "./widgetTheme";
 
 export type { SosWidgetData } from "./widgetData";
 
-export function SosWidget({ data }: { data?: SosWidgetData | null }) {
-  const status = getSosWidgetStatus(data);
+/**
+ * Widget SOS 1×1: nút bấm khẩn cấp gọn nhẹ, nhận diện tức thì,
+ * hỗ trợ Sáng/Tối hệ thống và có khoảng đệm ngoài tránh đè cạnh widget lân cận.
+ */
+export function SosWidget({
+  data,
+  theme = "light",
+}: {
+  data?: SosWidgetData | null;
+  theme?: WidgetThemeMode;
+}) {
+  const palette = getWidgetPalette(theme);
+  const gpsReady = Boolean(data?.gpsReady);
 
   return (
     <FlexWidget
       style={{
         height: "match_parent",
         width: "match_parent",
-        justifyContent: "space-between",
-        backgroundColor: "#FFFFFF",
-        borderRadius: 18,
-        padding: 10,
-        borderWidth: 1.5,
-        borderColor: "#FECACA",
+        padding: WIDGET_OUTER_GUTTER,
       }}
-      clickAction="OPEN_URI"
-      clickActionData={{ uri: "myfirstapp://(main)/sos?source=widget" }}
     >
-      <TextWidget
-        text="HỖ TRỢ KHẨN CẤP"
-        style={{ color: "#991B1B", fontSize: 9, fontWeight: "bold", letterSpacing: 0.3 }}
-      />
-
       <FlexWidget
         style={{
+          height: "match_parent",
           width: "match_parent",
-          height: 40,
           justifyContent: "center",
           alignItems: "center",
-          backgroundColor: "#DC2626",
-          borderRadius: 12,
-          paddingHorizontal: 8,
-          paddingVertical: 8,
+          backgroundGradient: {
+            from: palette.sosFrom,
+            to: palette.sosTo,
+            orientation: "TL_BR",
+          },
+          borderRadius: 22,
+          borderWidth: 1.5,
+          borderColor: palette.sosBorder,
+          padding: 4,
         }}
+        clickAction="OPEN_URI"
+        clickActionData={{ uri: "myfirstapp://(main)/sos?source=widget" }}
       >
         <TextWidget
-          text="GỬI TÍN HIỆU SOS"
-          style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold", textAlign: "center" }}
-        />
-      </FlexWidget>
-
-      <FlexWidget style={{ width: "match_parent" }}>
-        <TextWidget
-          text={status.primary}
-          truncate="END"
+          text="SOS"
           maxLines={1}
-          style={{ color: data?.gpsReady ? "#047857" : "#64748B", fontSize: 9, fontWeight: "bold" }}
+          style={{
+            color: "#FFFFFF",
+            fontSize: 17,
+            fontWeight: "bold",
+            letterSpacing: 1,
+            textAlign: "center",
+          }}
         />
-        <TextWidget
-          text={status.secondary}
-          truncate="END"
-          maxLines={1}
-          style={{ color: "#64748B", fontSize: 8, marginTop: 2 }}
-        />
+        <FlexWidget
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: palette.sosBadgeBg,
+            borderRadius: 8,
+            paddingHorizontal: 5,
+            paddingVertical: 1,
+            marginTop: 2,
+          }}
+        >
+          <FlexWidget
+            style={{
+              width: 5,
+              height: 5,
+              borderRadius: 3,
+              backgroundColor: gpsReady ? palette.sosGpsDot : palette.sosSubText,
+              marginRight: 3,
+            }}
+          />
+          <TextWidget
+            text={gpsReady ? "GPS" : "KHẨN"}
+            maxLines={1}
+            style={{
+              color: gpsReady ? palette.sosGpsDot : palette.sosSubText,
+              fontSize: 8,
+              fontWeight: "bold",
+            }}
+          />
+        </FlexWidget>
       </FlexWidget>
     </FlexWidget>
   );

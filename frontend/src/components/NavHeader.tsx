@@ -1,6 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StatusBar, Platform, StyleSheet } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { View, Text, TouchableOpacity, StatusBar, Platform, StyleSheet, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -109,18 +108,44 @@ export function NavHeader({
       )}
 
       {blur && (
-        <BlurView
-          intensity={Platform.OS === 'ios' ? 85 : 95}
-          tint={isDark ? 'dark' : 'light'}
+        <View
+          pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
             {
               backgroundColor: isDark
-                ? 'rgba(15, 23, 42, 0.75)'
-                : 'rgba(255, 255, 255, 0.78)',
+                ? 'rgba(15, 23, 42, 0.60)'
+                : 'rgba(255, 255, 255, 0.62)',
             },
+            Platform.OS === 'web'
+              ? ({
+                  backdropFilter: 'blur(24px) saturate(210%) brightness(1.04)',
+                  WebkitBackdropFilter: 'blur(24px) saturate(210%) brightness(1.04)',
+                } as ViewStyle)
+              : undefined,
           ]}
-        />
+        >
+          <LinearGradient
+            colors={
+              isDark
+                ? ['rgba(255, 255, 255, 0.16)', 'rgba(15, 23, 42, 0.06)']
+                : ['rgba(255, 255, 255, 0.78)', 'rgba(191, 219, 254, 0.16)']
+            }
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              height: 1,
+              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(255, 255, 255, 0.88)',
+            }}
+          />
+        </View>
       )}
 
       <View style={styles.headerRow}>

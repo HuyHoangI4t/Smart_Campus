@@ -29,8 +29,12 @@ async function getStudentSummaryFromMySQL(mssv) {
       failingCourses: [],
       highestCourse: null,
       lowestCourse: null,
+      semesterBreakdown: [],
+      improvementCandidates: [],
+      gpaGoalAnalysis: null,
       scholarshipAnalysis: null,
       tuition: "Chưa có dữ liệu học phí",
+      unpaidCourses: [],
       recentFeedbacks: [],
       recentSosAlerts: [],
     };
@@ -160,6 +164,11 @@ async function getStudentSummaryFromMySQL(mssv) {
       });
       if (unpaidRows.length > 0) {
         summary.tuition = `Còn nợ / chưa hoàn thành học phí (${unpaidRows.length} học phần)`;
+        summary.unpaidCourses = unpaidRows.slice(0, 8).map((g) => ({
+          course: g.ten_hp,
+          semester: g.hoc_ky || "",
+          status: g.hoc_phi || "Chưa nộp",
+        }));
       } else if (paidRows.length > 0) {
         summary.tuition = "Đã hoàn thành học phí";
       }
@@ -189,6 +198,100 @@ async function getStudentSummaryFromMySQL(mssv) {
         summary.inProgressCourses = processed.data
           .filter((g) => g.diem_chu === "X")
           .map((g) => ({ course: g.ten_hp, credits: g.so_tin_chi, semester: g.hoc_ky }));
+
+        // Nhóm bảng điểm chi tiết theo từng học kỳ (mới nhất lên đầu)
+        const semMap = new Map();
+        const letterTo4 = { A: 4, B: 3, C: 2, D: 1, F: 0 };
+        processed.data.forEach((g) => {
+          const semKey = (g.hoc_ky || "Khác").trim();
+          if (!semMap.has(semKey)) {
+            semMap.set(semKey, { semester: semKey, totalCredits: 0, gradedCredits: 0, sum4: 0, courses: [] });
+          }
+          const bucket = semMap.get(semKey);
+          const cred = Number(g.so_tin_chi) || 0;
+          const letter = (g.diem_chu || "X").toUpperCase();
+          if (letterTo4[letter] !== undefined && cred > 0) {
+            bucket.gradedCredits += cred;
+            bucket.sum4 += letterTo4[letter] * cred;
+          }
+          bucket.totalCredits += cred;
+          bucket.courses.push({
+            course: g.ten_hp,
+            credits: cred,
+            score10: g.diem_hp,
+            letter,
+          });
+        });
+        summary.semesterBreakdown = Array.from(semMap.values())
+          .map((s) => ({
+            semester: s.semester,
+            totalCredits: s.totalCredits,
+            semesterGpa4: s.gradedCredits > 0 ? Number((s.sum4 / s.gradedCredits).toFixed(2)) : null,
+            courses: s.courses,
+          }))
+          .reverse()
+          .slice(0, 6);
+
+        // Danh sách môn điểm thấp ưu tiên học cải thiện (F -> D -> C, ưu tiên số tín chỉ cao)
+        const priorityRank = { F: 0, D: 1, C: 2 };
+        summary.improvementCandidates = processed.data
+          .filter((g) => priorityRank[(g.diem_chu || "").toUpperCase()] !== undefined)
+          .sort((a, b) => {
+            const pDiff = priorityRank[(a.diem_chu || "").toUpperCase()] - priorityRank[(b.diem_chu || "").toUpperCase()];
+            if (pDiff !== 0) return pDiff;
+            return (Number(b.so_tin_chi) || 0) - (Number(a.so_tin_chi) || 0);
+          })
+          .slice(0, 6)
+          .map((g) => ({
+            course: g.ten_hp,
+            credits: Number(g.so_tin_chi) || 0,
+            letter: (g.diem_chu || "").toUpperCase(),
+            score10: g.diem_hp,
+          }));
+
+        // Giả lập mục tiêu GPA (Full A các tín chỉ đang học & toàn bộ tín chỉ còn lại của khóa 130 TC)
+        const gradedCredits = Number(processed.summary?.gradedCredits) || 0;
+        const accumulatedCredits = Number(processed.summary?.accumulatedCredits) || 0;
+        const inProgressCredits = Number(processed.summary?.inProgressCredits) || 0;
+        const currentGpa4 = Number(processed.summary?.gpa4) || 0;
+        if (gradedCredits > 0) {
+          const currentQualityPoints = currentGpa4 * gradedCredits;
+          const programTotalCredits = Math.max(130, accumulatedCredits + inProgressCredits);
+          const remainingProgramCredits = Math.max(inProgressCredits, programTotalCredits - accumulatedCredits);
+          const fullAInProgressGpa4 =
+            inProgressCredits > 0
+              ? Number(((currentQualityPoints + inProgressCredits * 4.0) / (gradedCredits + inProgressCredits)).toFixed(2))
+              : currentGpa4;
+          const fullARemainingProgramGpa4 =
+            remainingProgramCredits > 0
+              ? Number(((currentQualityPoints + remainingProgramCredits * 4.0) / (gradedCredits + remainingProgramCredits)).toFixed(2))
+              : currentGpa4;
+
+          // Tính sơ bộ số tín chỉ cần học cải thiện lên A để đạt Giỏi (3.20) sau khi đã full A các tín chỉ mới
+          let extraQualityNeededForGood = 0;
+          const totalAfterRemaining = gradedCredits + remainingProgramCredits;
+          if (fullARemainingProgramGpa4 < 3.2) {
+            extraQualityNeededForGood = Math.max(0, 3.2 * totalAfterRemaining - (currentQualityPoints + remainingProgramCredits * 4.0));
+          }
+          // Giả sử cải thiện từ D (1.0 -> 4.0, +3/TC) hoặc C (2.0 -> 4.0, +2/TC)
+          const minCreditsImproveFromD = extraQualityNeededForGood > 0 ? Math.ceil(extraQualityNeededForGood / 3) : 0;
+          const minCreditsImproveFromC = extraQualityNeededForGood > 0 ? Math.ceil(extraQualityNeededForGood / 2) : 0;
+
+          summary.gpaGoalAnalysis = {
+            currentGpa4,
+            gradedCredits,
+            accumulatedCredits,
+            inProgressCredits,
+            programTotalCredits,
+            remainingProgramCredits,
+            fullAInProgressGpa4,
+            fullARemainingProgramGpa4,
+            canReachGoodWithNewOnly: fullARemainingProgramGpa4 >= 3.2,
+            canReachExcellentWithNewOnly: fullARemainingProgramGpa4 >= 3.6,
+            minCreditsImproveFromD,
+            minCreditsImproveFromC,
+          };
+        }
 
         const scoredOnly = processed.data.filter(
           (g) => g.diem_chu !== "X" && g.diem_chu !== "P" && g.diem_hp !== null && !isNaN(Number(g.diem_hp))

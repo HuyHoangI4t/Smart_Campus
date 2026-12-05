@@ -65,7 +65,7 @@
               "targetCellWidth": 3,
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 3600000
+              "updatePeriodMillis": 1800000
             },
             {
               "name": "ScheduleWidget",
@@ -80,14 +80,14 @@
             },
             {
               "name": "SosWidget",
-              "label": "Smart Campus - SOS Cứu Hộ",
-              "description": "Nút bấm gọi cứu hộ khẩn cấp 1-chạm từ màn hình chính",
-              "minWidth": "110dp",
-              "minHeight": "110dp",
-              "targetCellWidth": 2,
-              "targetCellHeight": 2,
+              "label": "Smart Campus - SOS 1×1",
+              "description": "Nút bấm gọi cứu hộ khẩn cấp 1-chạm (1x1) từ màn hình chính",
+              "minWidth": "40dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
               "resizeMode": "none",
-              "updatePeriodMillis": 0
+              "updatePeriodMillis": 1800000
             }
           ]
         }
